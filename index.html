@@ -1,99 +1,101 @@
 # Aman-child-care-lab-report-
 Online check patient reports
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Aman Child Care Center - Lab Reports</title>
-  <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: Arial, sans-serif;
-      background: #f0f5fa;
-      color: #183047;
-    }
-    header {
-      background: #087f8c;
-      color: white;
-      text-align: center;
-      padding: 28px 12px;
-    }
-    header h1 { margin: 0 0 8px; }
-    main {
-      max-width: 480px;
-      margin: 35px auto;
-      padding: 25px;
-      background: white;
-      border-radius: 12px;
-      box-shadow: 0 3px 15px #0001;
-    }
-    h2 { text-align: center; }
-    label { display: block; margin: 18px 0 7px; }
-    input {
-      width: 100%;
-      padding: 13px;
-      border: 1px solid #ccd6df;
-      border-radius: 7px;
-      font-size: 16px;
-    }
-    button {
-      width: 100%;
-      margin-top: 22px;
-      padding: 14px;
-      background: #087f8c;
-      color: white;
-      border: 0;
-      border-radius: 7px;
-      font-size: 17px;
-    }
-    #message { text-align: center; margin-top: 15px; }
-    footer { text-align: center; color: #667; padding: 20px; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Aman Child Care Center - Lab Reports</title>
+
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #f0f5fa;
+  color: #183047;
+}
+header {
+  background: #087f8c;
+  color: white;
+  text-align: center;
+  padding: 28px 12px;
+}
+main {
+  max-width: 480px;
+  margin: 35px auto;
+  padding: 25px;
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 3px 15px #0001;
+}
+h2 { text-align: center; }
+label { display: block; margin: 18px 0 7px; }
+input {
+  width: 100%;
+  padding: 13px;
+  border: 1px solid #ccd6df;
+  border-radius: 7px;
+  font-size: 16px;
+}
+button {
+  width: 100%;
+  margin-top: 22px;
+  padding: 14px;
+  background: #087f8c;
+  color: white;
+  border: 0;
+  border-radius: 7px;
+  font-size: 17px;
+}
+#message { text-align: center; margin-top: 15px; }
+footer { text-align: center; color: #667; padding: 20px; }
+</style>
 </head>
+
 <body>
-  <header>
-    <h1>Aman Child Care Center</h1>
-    <p>Laboratory Reports Portal</p>
-  </header>
+<header>
+<h1>Aman Child Care Center</h1>
+<p>Laboratory Reports Portal</p>
+</header>
 
-  <main>
-    <h2>Check Your Lab Report</h2>
-    <p>Enter your MR Number and Date of Birth.</p>
+<main>
+<h2>Check Your Lab Report</h2>
+<p>Enter your MR Number and Date of Birth.</p>
 
-    <form id="reportForm">
-      <label for="mr">MR Number</label>
-      <input id="mr" type="text" required placeholder="Enter MR Number">
+<form id="reportForm">
+<label for="mr">MR Number</label>
+<input id="mr" type="text" required placeholder="Enter MR Number">
 
-      <label for="dob">Date of Birth</label>
-      <input id="dob" type="date" required>
+<label for="dob">Date of Birth</label>
+<input id="dob" type="date" required>
 
-      <button type="submit">Check Report</button>
-    </form>
+<button id="checkButton" type="submit">Check Report</button>
+</form>
 
-    <p id="message"></p>
-  </main>
+<p id="message" role="status"></p>
+</main>
 
-  <footer>© Aman Child Care Center</footer>
+<footer>© Aman Child Care Center</footer>
 
-  <script>
-    document.getElementById("reportForm").addEventListener("submit", function(e) {
-      e.preventDefault();
-      document.getElementById("message").textContent =
-        "Report lookup will be connected securely in the next step.";
-    });
-  <script type="module">
+<script type="module">
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
 
 const form = document.getElementById("reportForm");
 const message = document.getElementById("message");
+const button = document.getElementById("checkButton");
 
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
 
+  const mrNumber = document.getElementById("mr").value.trim();
+  const dateOfBirth = document.getElementById("dob").value;
+
   message.textContent = "Report check ho rahi hai...";
-  let oldResults = document.getElementById("reportResults");
+  button.disabled = true;
+
+  const oldResults = document.getElementById("reportResults");
   if (oldResults) oldResults.remove();
 
   try {
@@ -106,8 +108,8 @@ form.addEventListener("submit", async (e) => {
           "apikey": SUPABASE_ANON_KEY
         },
         body: JSON.stringify({
-          mrNumber: document.getElementById("mr").value,
-          dateOfBirth: document.getElementById("dob").value
+          mrNumber,
+          dateOfBirth
         })
       }
     );
@@ -115,16 +117,22 @@ form.addEventListener("submit", async (e) => {
     const data = await response.json();
 
     if (!response.ok) {
-      message.textContent = data.error || "Report nahi mili.";
+      message.textContent =
+        data.error || data.message || "Report nahi mili. Dobara check karein.";
       return;
     }
 
-    message.textContent = "Patient: " + data.patientName;
+    if (!Array.isArray(data.reports)) {
+      message.textContent = "Server se report ka data sahi nahi mila.";
+      return;
+    }
+
+    message.textContent = "Patient: " + (data.patientName || "");
 
     const results = document.createElement("div");
     results.id = "reportResults";
 
-    if (!data.reports.length) {
+    if (data.reports.length === 0) {
       results.textContent = "Abhi koi completed report mojood nahi.";
     }
 
@@ -139,8 +147,8 @@ form.addEventListener("submit", async (e) => {
 
       const detail = document.createElement("p");
       detail.textContent =
-        "Report No: " + report.reportNo +
-        " | Date: " + report.reportDate;
+        "Report No: " + (report.reportNo || "") +
+        " | Date: " + (report.reportDate || "");
       card.appendChild(detail);
 
       if (report.pdfUrl) {
@@ -162,7 +170,11 @@ form.addEventListener("submit", async (e) => {
     form.after(results);
 
   } catch (error) {
-    message.textContent = "Internet ya connection ka masla hai.";
+    console.error(error);
+    message.textContent =
+      "Connection error. Internet ya website configuration check karein.";
+  } finally {
+    button.disabled = false;
   }
 });
 </script>
