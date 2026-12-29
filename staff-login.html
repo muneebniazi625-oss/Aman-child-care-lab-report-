@@ -1,0 +1,118 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Staff Login - Aman Child Care Center</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f0f4f8;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
+    }
+    .login-box {
+      background: white;
+      padding: 28px;
+      border-radius: 12px;
+      width: 90%;
+      max-width: 360px;
+      box-shadow: 0 4px 18px #0002;
+    }
+    h2 { text-align: center; color: #176b87; }
+    input, button {
+      box-sizing: border-box;
+      width: 100%;
+      padding: 13px;
+      margin-top: 14px;
+      border-radius: 6px;
+      font-size: 16px;
+    }
+    input { border: 1px solid #ccc; }
+    button {
+      background: #176b87;
+      color: white;
+      border: 0;
+      cursor: pointer;
+    }
+    #message { text-align: center; margin-top: 15px; }
+  </style>
+</head>
+<body>
+  <div class="login-box">
+    <h2>Staff Login</h2>
+    <p style="text-align:center">Aman Child Care Center</p>
+
+    <form id="loginForm">
+      <input id="email" type="email"
+        placeholder="Staff Email" required>
+      <input id="password" type="password"
+        placeholder="Password" required>
+      <button type="submit">Login</button>
+    </form>
+
+    <p id="message"></p>
+  </div>
+
+  <script type="module">
+    import { createClient } from
+      "https://esm.sh/@supabase/supabase-js@2";
+
+    import {
+      SUPABASE_URL,
+      SUPABASE_ANON_KEY
+    } from "./config.js";
+
+    const supabase = createClient(
+      SUPABASE_URL,
+      SUPABASE_ANON_KEY
+    );
+
+    document.getElementById("loginForm")
+      .addEventListener("submit", async (e) => {
+        e.preventDefault();
+
+        const message = document.getElementById("message");
+        message.textContent = "Please wait...";
+
+        const email = document.getElementById("email").value.trim();
+        const password = document.getElementById("password").value;
+
+        const { data, error } =
+          await supabase.auth.signInWithPassword({
+            email,
+            password
+          });
+
+        if (error) {
+          message.textContent = "Login failed. Check email and password.";
+          return;
+        }
+
+        const { data: profile, error: profileError } =
+          await supabase
+            .from("profiles")
+            .select("full_name, role, is_active")
+            .eq("user_id", data.user.id)
+            .maybeSingle();
+
+        if (
+          profileError ||
+          !profile ||
+          profile.role !== "staff" ||
+          !profile.is_active
+        ) {
+          await supabase.auth.signOut();
+          message.textContent = "Staff account not authorized.";
+          return;
+        }
+
+        window.location.href = "./staff-dashboard.html";
+      });
+  </script>
+</body>
+</html>
