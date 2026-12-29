@@ -83,6 +83,88 @@ Online check patient reports
       document.getElementById("message").textContent =
         "Report lookup will be connected securely in the next step.";
     });
-  </script>
+  <script type="module">
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
+
+const form = document.getElementById("reportForm");
+const message = document.getElementById("message");
+
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+
+  message.textContent = "Report check ho rahi hai...";
+  let oldResults = document.getElementById("reportResults");
+  if (oldResults) oldResults.remove();
+
+  try {
+    const response = await fetch(
+      `${SUPABASE_URL}/functions/v1/patient-report-lookup`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "apikey": SUPABASE_ANON_KEY
+        },
+        body: JSON.stringify({
+          mrNumber: document.getElementById("mr").value,
+          dateOfBirth: document.getElementById("dob").value
+        })
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      message.textContent = data.error || "Report nahi mili.";
+      return;
+    }
+
+    message.textContent = "Patient: " + data.patientName;
+
+    const results = document.createElement("div");
+    results.id = "reportResults";
+
+    if (!data.reports.length) {
+      results.textContent = "Abhi koi completed report mojood nahi.";
+    }
+
+    data.reports.forEach(report => {
+      const card = document.createElement("div");
+      card.style.cssText =
+        "padding:15px;margin-top:12px;border:1px solid #ddd;border-radius:8px";
+
+      const heading = document.createElement("h3");
+      heading.textContent = report.testName || "Lab Report";
+      card.appendChild(heading);
+
+      const detail = document.createElement("p");
+      detail.textContent =
+        "Report No: " + report.reportNo +
+        " | Date: " + report.reportDate;
+      card.appendChild(detail);
+
+      if (report.pdfUrl) {
+        const link = document.createElement("a");
+        link.href = report.pdfUrl;
+        link.target = "_blank";
+        link.rel = "noopener";
+        link.textContent = "Open PDF Report";
+        card.appendChild(link);
+      } else {
+        const pending = document.createElement("p");
+        pending.textContent = "PDF abhi upload nahi hui.";
+        card.appendChild(pending);
+      }
+
+      results.appendChild(card);
+    });
+
+    form.after(results);
+
+  } catch (error) {
+    message.textContent = "Internet ya connection ka masla hai.";
+  }
+});
+</script>
 </body>
 </html>
