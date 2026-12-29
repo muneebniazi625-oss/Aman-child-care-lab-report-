@@ -1,1 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Staff Management</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+body{font-family:Arial;background:#f2f6fa;margin:0;padding:20px}
+.container{max-width:600px;margin:auto;background:white;padding:20px;border-radius:12px}
+h2{color:#087e8b}
+input,button{width:100%;padding:13px;margin:8px 0;box-sizing:border-box;border-radius:7px}
+input{border:1px solid #ccc}
+button{background:#087e8b;color:white;border:0;font-weight:bold}
+.staff{border:1px solid #ddd;padding:12px;margin:10px 0;border-radius:8px}
+.danger{background:#c0392b}
+#message{color:#087e8b}
+</style>
+</head>
+<body>
+<div class="container">
+<h2>Aman Child Care Center</h2>
+<h3>Staff Management</h3>
 
+<div id="message">Checking admin login...</div>
+
+<div id="panel" hidden>
+<h3>Add New Staff</h3>
+<input id="name" placeholder="Staff Full Name">
+<input id="phone" placeholder="Phone Number">
+<button onclick="addStaff()">Add Staff</button>
+
+<h3>Staff Directory</h3>
+<div id="staffList">Loading...</div>
+<button onclick="logout()" class="danger">Logout</button>
+</div>
+</div>
+
+<script type="module">
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
+
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const msg = document.getElementById("message");
+const panel = document.getElementById("panel");
+
+async function start() {
+  const {data:{user},error} = await db.auth.getUser();
+
+  if(error || !user) {
+    location.href="./admin-login.html";
+    return;
+  }
+
+  const {data:profile,error:profileError} = await db
+    .from("profiles")
+    .select("role,is_active")
+    .eq("user_id",user.id)
+    .maybeSingle();
+
+  if(profileError || !profile || profile.role !== "admin" || !profile.is_active) {
+    msg.textContent="Admin access required.";
+    return;
+  }
+
+  msg.textContent="Admin access confirmed.";
+  panel.hidden=false;
+  loadStaff();
+}
+
+async function loadStaff() {
+  const {data,error} = await db
+    .from("staff_directory")
+    .select("*")
+    .order("created_at",{ascending:false});
+
+  if(error) {
+    document.getElementById("staffList").textContent=error.message;
+    return;
+  }
+
+  const list=document.getElementById("staffList");
+  list.replaceChildren();
+
+  if(!data.length) {
+    list.textContent="No staff added yet.";
+    return;
+  }
+
+  data.forEach(s=>{
+    const card=document.createElement("div");
+    card.className="staff";
+
+    const title=document.createElement("strong");
+    title.textContent=s.full_name;
+
+    const phone=document.createElement("p");
+    phone.textContent="Phone: "+(s.phone || "Not provided");
+
+    const status=document.createElement("p");
+    status.textContent=s.is_active ? "Status: Active" : "Status: Inactive";
+
+    const btn=document.createElement("button");
+    btn.textContent=s.is_active ? "Deactivate" : "Activate";
+    btn.className=s.is_active ? "danger" : "";
+    btn.onclick=()=>changeStatus(s.id,!s.is_active);
+
+    card.append(title,phone,status,btn);
+    list.append(card);
+  });
+}
+
+window.addStaff = async function() {
+  const name=document.getElementById("name").value.trim();
+  const phone=document.getElementById("phone").value.trim();
+
+  if(!name) {
+    alert("Please enter staff name.");
+    return;
+  }
+
+  const {error}=await db.from("staff_directory").insert({
+    full_name:name,
+    phone:phone || null
+  });
+
+  if(error) {
+    alert("Error: "+error.message);
+    return;
+  }
+
+  document.getElementById("name").value="";
+  document.getElementById("phone").value="";
+  alert("Staff added successfully!");
+  loadStaff();
+};
+
+async function changeStatus(id,status) {
+  const {error}=await db.from("staff_directory")
+    .update({is_active:status}).eq("id",id);
+
+  if(error) {
+    alert(error.message);
+    return;
+  }
+  loadStaff();
+}
+
+window.logout=async function() {
+  await db.auth.signOut();
+  location.href="./admin-login.html";
+};
+
+start();
+</script>
+</body>
+</html>
