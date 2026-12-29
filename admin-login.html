@@ -1,0 +1,83 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin Login - Aman Child Care Center</title>
+</head>
+<body style="font-family:Arial;max-width:400px;margin:60px auto;padding:20px">
+
+  <h2>Aman Child Care Center</h2>
+  <h3>Admin Login</h3>
+
+  <form id="loginForm">
+    <input id="email" type="email"
+      placeholder="Admin Email" required
+      style="width:100%;padding:12px;margin:10px 0;box-sizing:border-box">
+
+    <input id="password" type="password"
+      placeholder="Password" required
+      style="width:100%;padding:12px;margin:10px 0;box-sizing:border-box">
+
+    <button type="submit"
+      style="width:100%;padding:12px">
+      Login
+    </button>
+  </form>
+
+  <p id="message"></p>
+
+  <script type="module">
+    import { createClient } from
+      "https://esm.sh/@supabase/supabase-js@2";
+
+    import {
+      SUPABASE_URL,
+      SUPABASE_ANON_KEY
+    } from "./config.js";
+
+    const supabase = createClient(
+      SUPABASE_URL,
+      SUPABASE_ANON_KEY
+    );
+
+    const form = document.getElementById("loginForm");
+    const message = document.getElementById("message");
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      message.textContent = "Login ho raha hai...";
+
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value;
+
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email,
+        password
+      });
+
+      if (error) {
+        message.textContent = "Login Error: " + error.message;
+        return;
+      }
+
+      const { data: profile, error: profileError } = await supabase
+        .from("profiles")
+        .select("role, is_active")
+        .eq("user_id", data.user.id)
+        .single();
+
+      if (profileError || !profile ||
+          profile.role !== "admin" || !profile.is_active) {
+        await supabase.auth.signOut();
+        message.textContent = "Admin access nahi mila.";
+        return;
+      }
+
+      message.textContent = "Admin Login Successful!";
+    });
+  </script>
+</body>
+</html>
