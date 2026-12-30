@@ -31,7 +31,7 @@ button:disabled{opacity:.65;cursor:wait}
 .report-card{padding:16px;margin-top:12px;border:1px solid var(--line);border-radius:14px;background:#fbfefe}
 .report-card h3{margin:0 0 8px;color:var(--deep);font-size:17px}
 .report-card p{margin:0 0 12px;color:var(--muted);font-size:13px;line-height:1.5}
-.report-link{display:inline-flex;align-items:center;gap:7px;padding:10px 13px;border-radius:9px;background:var(--mint);color:var(--deep);font-weight:700;font-size:13px;text-decoration:none}
+.report-link{display:inline-flex;align-items:center;gap:7px;padding:10px 13px;border-radius:9px;background:var(--mint);color:var(--deep);font-weight:700;font-size:13px;text-decoration:none;margin:3px 6px 3px 0}.download-link{background:#eaf0fb;color:#244d83}
 .help{display:flex;gap:10px;align-items:flex-start;margin:18px 4px 0;color:var(--muted);font-size:12px;line-height:1.5}
 .help span{font-size:17px}
 footer{text-align:center;padding:5px 18px 26px;color:#71858e;font-size:12px}
@@ -115,6 +115,15 @@ form.addEventListener("submit", async (e) => {
         link.className = "report-link";
         link.textContent = "↗ Open PDF Report";
         card.appendChild(link);
+
+        const downloadLink = document.createElement("a");
+        const downloadUrl = new URL(report.pdfUrl);
+        downloadUrl.searchParams.set("download", "true");
+        downloadLink.href = downloadUrl.toString();
+        downloadLink.className = "report-link download-link";
+        downloadLink.textContent = "↓ Download PDF";
+        downloadLink.setAttribute("aria-label", "Download PDF report");
+        card.appendChild(downloadLink);
       } else {
         const pending = document.createElement("p");
         pending.textContent = "PDF abhi upload nahi hui.";
