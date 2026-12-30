@@ -27,7 +27,7 @@ input:focus{border-color:#159aa1;box-shadow:0 0 0 4px #087f8c18;background:white
 button{width:100%;margin-top:24px;padding:15px;border:0;border-radius:12px;background:linear-gradient(100deg,var(--teal),#119e9e);color:white;font-size:16px;font-weight:700;letter-spacing:.2px;box-shadow:0 8px 18px #087f8c30;cursor:pointer}
 button:disabled{opacity:.65;cursor:wait}
 #message{margin:16px 0 0;text-align:center;color:var(--deep);font-size:14px;line-height:1.5}
-#reportResults{margin-top:18px}
+#reportResults{margin-top:20px}.history-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:22px 0 8px;padding-bottom:10px;border-bottom:1px solid var(--line)}.history-heading h3{margin:0;color:#173b4b;font-size:17px}.history-count{padding:5px 9px;border-radius:20px;background:var(--mint);color:var(--deep);font-size:12px;font-weight:700}.history-empty{padding:15px;border-radius:12px;background:#f5f9fa;color:var(--muted);font-size:13px;line-height:1.5}
 .report-card{padding:16px;margin-top:12px;border:1px solid var(--line);border-radius:14px;background:#fbfefe}
 .report-card h3{margin:0 0 8px;color:var(--deep);font-size:17px}
 .report-card p{margin:0 0 12px;color:var(--muted);font-size:13px;line-height:1.5}
@@ -97,7 +97,21 @@ form.addEventListener("submit", async (e) => {
     message.textContent = "Patient: " + (data.patientName || "");
     const results = document.createElement("div");
     results.id = "reportResults";
-    if (data.reports.length === 0) results.textContent = "Abhi koi completed report mojood nahi.";
+    const historyHeading = document.createElement("div");
+    historyHeading.className = "history-heading";
+    const historyTitle = document.createElement("h3");
+    historyTitle.textContent = "Your Report History";
+    const historyCount = document.createElement("span");
+    historyCount.className = "history-count";
+    historyCount.textContent = data.reports.length + (data.reports.length === 1 ? " Report" : " Reports");
+    historyHeading.append(historyTitle, historyCount);
+    results.appendChild(historyHeading);
+    if (data.reports.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "history-empty";
+      empty.textContent = "Abhi aap ki koi completed report mojood nahi. Report complete hone ke baad yahan nazar aaye gi.";
+      results.appendChild(empty);
+    }
     data.reports.forEach(report => {
       const card = document.createElement("div");
       card.className = "report-card";
