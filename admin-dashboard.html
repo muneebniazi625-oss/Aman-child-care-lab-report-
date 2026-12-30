@@ -8,257 +8,342 @@
 <style>
 body{font-family:Arial;max-width:650px;margin:25px auto;padding:15px;background:#f5f7fa}
 .card{background:white;padding:18px;margin:15px 0;border-radius:10px}
-input,button{box-sizing:border-box;width:100%;padding:12px;margin:7px 0}
-button{background:#087b68;color:white;border:0;border-radius:6px}
+input,button,select{box-sizing:border-box;width:100%;padding:12px;margin:7px 0}
+button{background:#087b68;color:white;border:0;border-radius:6px;cursor:pointer}
+button:disabled{opacity:.5}
 h2{color:#087b68}
-.report{border-bottom:1px solid #ddd;padding:10px 0}
+.report{border-bottom:1px solid #ddd;padding:12px 0}
+.small{font-size:13px;color:#555}
 </style>
 </head>
 <body>
 
 <h2>Aman Child Care Center</h2>
 <h3>Admin Dashboard</h3>
-  <a href="./staff-management.html"
-style="display:block;background:#087e8b;color:white;
-padding:14px;text-align:center;text-decoration:none;
-border-radius:8px;margin:15px 0;font-weight:bold;">
+
+<a href="./staff-management.html"
+style="display:block;background:#087e8b;color:white;padding:14px;text-align:center;text-decoration:none;border-radius:8px;margin:15px 0;font-weight:bold;">
 Manage Staff
 </a>
 
 <p id="message">Account check ho raha hai...</p>
 
 <div id="dashboard" hidden>
-  <div class="card">
-    <h3>New Patient & Report</h3>
 
-    <form id="reportForm">
-      <label>Patient MR Number</label>
-      <input id="mr" required placeholder="Example: MR-1001">
+<div class="card">
+<h3>New Patient & Report</h3>
 
-      <label>Patient Name</label>
-      <input id="patientName" required placeholder="Patient full name">
+<form id="reportForm">
+<label>Patient MR Number</label>
+<input id="mr" required placeholder="Example: MR-1001">
 
-      <label>Date of Birth</label>
-      <input id="dob" type="date" required>
+<label>Patient Name</label>
+<input id="patientName" required placeholder="Patient full name">
 
-      <label>Phone (Optional)</label>
-      <input id="phone" placeholder="Phone number">
+<label>Date of Birth</label>
+<input id="dob" type="date" required>
 
-      <hr>
+<label>Phone (Optional)</label>
+<input id="phone" placeholder="Phone number">
 
-      <label>Report Number</label>
-      <input id="reportNo" required placeholder="Example: R-1001">
+<hr>
 
-      <label>Test Name</label>
-      <input id="testName" required placeholder="Example: CBC">
+<label>Report Number</label>
+<input id="reportNo" required placeholder="Example: R-1001">
 
-      <label>Report Date</label>
-      <input id="reportDate" type="date" required>
+<label>Test Name</label>
+<input id="testName" required placeholder="Example: CBC">
 
-      <label>PDF Report (Maximum 10 MB)</label>
-      <input id="pdf" type="file" accept="application/pdf" required>
+<label>Report Date</label>
+<input id="reportDate" type="date" required>
 
-      <button type="submit">Save Patient & Upload Report</button>
-    </form>
-  </div>
+<label>Assign Staff</label>
+<select id="newStaff">
+<option value="">Not assigned</option>
+</select>
 
-  <div class="card">
-    <h3>Recent Reports</h3>
-    <button id="refresh">Refresh Reports</button>
-    <div id="reports">Loading...</div>
-  </div>
+<label>PDF Report (Maximum 10 MB)</label>
+<input id="pdf" type="file" accept="application/pdf" required>
 
-  <button id="logout">Logout</button>
+<button type="submit">Save Patient & Upload Report</button>
+</form>
+</div>
+
+<div class="card">
+<h3>Recent Reports - Assign / Reassign</h3>
+<button id="refresh" type="button">Refresh Reports</button>
+<div id="reports">Loading...</div>
+</div>
+
+<button id="logout">Logout</button>
 </div>
 
 <script type="module">
-import { createClient } from
-  "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 import {
-  SUPABASE_URL,
-  SUPABASE_ANON_KEY
+SUPABASE_URL,
+SUPABASE_ANON_KEY
 } from "./config.js";
 
-const supabase = createClient(
-  SUPABASE_URL,
-  SUPABASE_ANON_KEY
-);
+const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 const message = document.getElementById("message");
 const dashboard = document.getElementById("dashboard");
 const form = document.getElementById("reportForm");
 
 let currentUser = null;
+let staffMembers = [];
 
 async function start() {
-  const { data: sessionData } = await supabase.auth.getSession();
+const { data: sessionData } = await supabase.auth.getSession();
 
-  if (!sessionData.session) {
-    message.innerHTML =
-      'Please <a href="./admin-login.html">login as Admin</a> first.';
-    return;
-  }
+if (!sessionData.session) {
+message.innerHTML = 'Please <a href="./admin-login.html">login as Admin</a> first.';
+return;
+}
 
-  currentUser = sessionData.session.user;
+currentUser = sessionData.session.user;
 
-  const { data: profile, error } = await supabase
-    .from("profiles")
-    .select("role,is_active")
-    .eq("user_id", currentUser.id)
-    .single();
+const { data: profile, error } = await supabase
+.from("profiles")
+.select("role,is_active")
+.eq("user_id", currentUser.id)
+.single();
 
-  if (error || !profile ||
-      profile.role !== "admin" || !profile.is_active) {
-    message.textContent = "Admin access nahi mila.";
-    return;
-  }
+if (error || !profile || profile.role !== "admin" || !profile.is_active) {
+message.textContent = "Admin access nahi mila.";
+return;
+}
 
-  message.textContent = "Admin login successful.";
-  dashboard.hidden = false;
-  await loadReports();
+dashboard.hidden = false;
+message.textContent = "Admin login successful.";
+
+await loadStaff();
+await loadReports();
+}
+
+async function loadStaff() {
+const { data, error } = await supabase
+.from("staff_directory")
+.select("full_name,user_id,is_active")
+.eq("is_active", true)
+.order("full_name");
+
+if (error) {
+message.textContent = "Staff load error: " + error.message;
+return;
+}
+
+staffMembers = (data || []).filter(s => s.user_id);
+
+const select = document.getElementById("newStaff");
+select.replaceChildren();
+
+const unassigned = document.createElement("option");
+unassigned.value = "";
+unassigned.textContent = "Not assigned";
+select.appendChild(unassigned);
+
+staffMembers.forEach(staff => {
+const option = document.createElement("option");
+option.value = staff.user_id;
+option.textContent = staff.full_name;
+select.appendChild(option);
+});
+}
+
+function makeStaffSelect(currentId) {
+const select = document.createElement("select");
+
+const none = document.createElement("option");
+none.value = "";
+none.textContent = "Not assigned";
+select.appendChild(none);
+
+staffMembers.forEach(staff => {
+const option = document.createElement("option");
+option.value = staff.user_id;
+option.textContent = staff.full_name;
+if (staff.user_id === currentId) option.selected = true;
+select.appendChild(option);
+});
+
+return select;
 }
 
 form.addEventListener("submit", async (e) => {
-  e.preventDefault();
+e.preventDefault();
 
-  const saveButton = form.querySelector("button");
-  saveButton.disabled = true;
+const saveButton = form.querySelector("button");
+saveButton.disabled = true;
 
-  try {
-    message.textContent = "Patient aur report save ho rahi hai...";
+let filePath = null;
 
-    const mr = document.getElementById("mr").value.trim();
-    const patientName = document.getElementById("patientName").value.trim();
-    const dob = document.getElementById("dob").value;
-    const phone = document.getElementById("phone").value.trim();
-    const reportNo = document.getElementById("reportNo").value.trim();
-    const testName = document.getElementById("testName").value.trim();
-    const reportDate = document.getElementById("reportDate").value;
-    const file = document.getElementById("pdf").files[0];
+try {
+message.textContent = "Patient aur report save ho rahi hai...";
 
-    if (!file || file.type !== "application/pdf") {
-      throw new Error("Sirf PDF file upload karein.");
-    }
+const mr = document.getElementById("mr").value.trim();
+const patientName = document.getElementById("patientName").value.trim();
+const dob = document.getElementById("dob").value;
+const phone = document.getElementById("phone").value.trim();
+const reportNo = document.getElementById("reportNo").value.trim();
+const testName = document.getElementById("testName").value.trim();
+const reportDate = document.getElementById("reportDate").value;
+const assignedStaff = document.getElementById("newStaff").value;
+const file = document.getElementById("pdf").files[0];
 
-    if (file.size > 10 * 1024 * 1024) {
-      throw new Error("PDF file 10 MB se choti honi chahiye.");
-    }
+if (!file || file.type !== "application/pdf") {
+throw new Error("Sirf PDF file upload karein.");
+}
 
-    // Find existing patient by MR number
-    let { data: patient, error: findError } = await supabase
-      .from("patients")
-      .select("id")
-      .eq("patient_code", mr)
-      .maybeSingle();
+if (file.size > 10 * 1024 * 1024) {
+throw new Error("PDF file 10 MB se choti honi chahiye.");
+}
 
-    if (findError) throw findError;
+let { data: patient, error: findError } = await supabase
+.from("patients")
+.select("id")
+.eq("patient_code", mr)
+.maybeSingle();
 
-    // Create patient if not found
-    if (!patient) {
-      const { data: newPatient, error: patientError } = await supabase
-        .from("patients")
-        .insert({
-          patient_code: mr,
-          full_name: patientName,
-          date_of_birth: dob,
-          phone: phone || null
-        })
-        .select("id")
-        .single();
+if (findError) throw findError;
 
-      if (patientError) throw patientError;
-      patient = newPatient;
-    }
+if (!patient) {
+const { data: newPatient, error: patientError } = await supabase
+.from("patients")
+.insert({
+patient_code: mr,
+full_name: patientName,
+date_of_birth: dob,
+phone: phone || null
+})
+.select("id")
+.single();
 
-    // Upload PDF to private Storage bucket
-    const filePath = patient.id + "/" + Date.now() + ".pdf";
+if (patientError) throw patientError;
+patient = newPatient;
+}
 
-    const { error: uploadError } = await supabase
-      .storage
-      .from("lab-reports")
-      .upload(filePath, file, {
-        contentType: "application/pdf",
-        upsert: false
-      });
+filePath = patient.id + "/" + Date.now() + ".pdf";
 
-    if (uploadError) throw uploadError;
+const { error: uploadError } = await supabase
+.storage
+.from("lab-reports")
+.upload(filePath, file, {
+contentType: "application/pdf",
+upsert: false
+});
 
-    // Save report record
-    const { error: reportError } = await supabase
-      .from("reports")
-      .insert({
-        patient_id: patient.id,
-        report_no: reportNo,
-        test_name: testName,
-        report_date: reportDate,
-        status: "completed",
-        file_path: filePath,
-        created_by: currentUser.id,
-        completed_at: new Date().toISOString()
-      });
+if (uploadError) throw uploadError;
 
-    if (reportError) {
-      await supabase.storage.from("lab-reports").remove([filePath]);
-      throw reportError;
-    }
+const { error: reportError } = await supabase
+.from("reports")
+.insert({
+patient_id: patient.id,
+report_no: reportNo,
+test_name: testName,
+report_date: reportDate,
+status: "completed",
+file_path: filePath,
+created_by: currentUser.id,
+assigned_staff_id: assignedStaff || null,
+completed_at: new Date().toISOString()
+});
 
-    message.textContent = "Patient aur PDF report successfully save ho gayi!";
-    form.reset();
-    await loadReports();
+if (reportError) {
+await supabase.storage.from("lab-reports").remove([filePath]);
+filePath = null;
+throw reportError;
+}
 
-  } catch (error) {
-    message.textContent = "Error: " + error.message;
-  } finally {
-    saveButton.disabled = false;
-  }
+message.textContent = "Report successfully save aur staff assign ho gaya!";
+form.reset();
+await loadReports();
+
+} catch (error) {
+message.textContent = "Error: " + error.message;
+} finally {
+saveButton.disabled = false;
+}
 });
 
 async function loadReports() {
-  const list = document.getElementById("reports");
-  list.textContent = "Loading...";
+const list = document.getElementById("reports");
+list.textContent = "Loading...";
 
-  const { data, error } = await supabase
-    .from("reports")
-    .select("id,report_no,test_name,report_date,status")
-    .order("created_at", { ascending: false })
-    .limit(30);
+const { data, error } = await supabase
+.from("reports")
+.select("id,report_no,test_name,report_date,status,assigned_staff_id")
+.order("created_at", { ascending: false })
+.limit(50);
 
-  if (error) {
-    list.textContent = "Reports load nahi huin: " + error.message;
-    return;
-  }
-
-  if (!data.length) {
-    list.textContent = "Abhi koi report mojood nahi.";
-    return;
-  }
-
-  list.replaceChildren();
-
-  data.forEach(report => {
-    const item = document.createElement("div");
-    item.className = "report";
-
-    const heading = document.createElement("strong");
-    heading.textContent = report.test_name;
-
-    const detail = document.createElement("p");
-    detail.textContent =
-      "Report No: " + report.report_no +
-      " | Date: " + report.report_date +
-      " | Status: " + report.status;
-
-    item.append(heading, detail);
-    list.appendChild(item);
-  });
+if (error) {
+list.textContent = "Reports load nahi huin: " + error.message;
+return;
 }
 
-document.getElementById("refresh").onclick = loadReports;
+if (!data || !data.length) {
+list.textContent = "Abhi koi report mojood nahi.";
+return;
+}
+
+list.replaceChildren();
+
+data.forEach(report => {
+const item = document.createElement("div");
+item.className = "report";
+
+const heading = document.createElement("strong");
+heading.textContent = report.test_name;
+
+const detail = document.createElement("p");
+detail.className = "small";
+detail.textContent =
+"Report No: " + report.report_no +
+" | Date: " + report.report_date +
+" | Status: " + report.status;
+
+const label = document.createElement("label");
+label.textContent = "Assigned Staff:";
+
+const select = makeStaffSelect(report.assigned_staff_id);
+
+const save = document.createElement("button");
+save.type = "button";
+save.textContent = "Save Staff Assignment";
+
+save.onclick = async () => {
+save.disabled = true;
+
+const { error: updateError } = await supabase
+.from("reports")
+.update({ assigned_staff_id: select.value || null })
+.eq("id", report.id);
+
+save.disabled = false;
+
+if (updateError) {
+message.textContent = "Assignment error: " + updateError.message;
+} else {
+message.textContent = "Staff assignment successfully updated!";
+await loadReports();
+}
+};
+
+item.append(heading, detail, label, select, save);
+list.appendChild(item);
+});
+}
+
+document.getElementById("refresh").onclick = async () => {
+await loadStaff();
+await loadReports();
+};
 
 document.getElementById("logout").onclick = async () => {
-  await supabase.auth.signOut();
-  window.location.href = "./admin-login.html";
+await supabase.auth.signOut();
+window.location.href = "./admin-login.html";
 };
 
 start();
