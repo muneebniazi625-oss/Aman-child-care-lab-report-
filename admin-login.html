@@ -69,14 +69,15 @@
         .eq("user_id", data.user.id)
         .single();
 
-      if (profileError || !profile ||
+      if (profileError || !profile || 
           profile.role !== "admin" || !profile.is_active) {
         await supabase.auth.signOut();
         message.textContent = "Admin access nahi mila.";
         return;
       }
 
-      message.textContent = "Admin Login Successful!";
+      message.textContent = "Admin Login Successful! Dashboard khul raha hai...";
+      window.location.href = "./admin-dashboard.html";
     });
   </script>
 </body>
