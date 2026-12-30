@@ -1,84 +1,69 @@
-# Aman-child-care-lab-report-
-Online check patient reports
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Aman Child Care Center - Lab Reports</title>
-
+<meta name="theme-color" content="#087f8c">
+<title>Aman Child Care Center | Patient Portal</title>
 <style>
-* { box-sizing: border-box; }
-body {
-  margin: 0;
-  font-family: Arial, sans-serif;
-  background: #f0f5fa;
-  color: #183047;
-}
-header {
-  background: #087f8c;
-  color: white;
-  text-align: center;
-  padding: 28px 12px;
-}
-main {
-  max-width: 480px;
-  margin: 35px auto;
-  padding: 25px;
-  background: white;
-  border-radius: 12px;
-  box-shadow: 0 3px 15px #0001;
-}
-h2 { text-align: center; }
-label { display: block; margin: 18px 0 7px; }
-input {
-  width: 100%;
-  padding: 13px;
-  border: 1px solid #ccd6df;
-  border-radius: 7px;
-  font-size: 16px;
-}
-button {
-  width: 100%;
-  margin-top: 22px;
-  padding: 14px;
-  background: #087f8c;
-  color: white;
-  border: 0;
-  border-radius: 7px;
-  font-size: 17px;
-}
-#message { text-align: center; margin-top: 15px; }
-footer { text-align: center; color: #667; padding: 20px; }
+:root{--teal:#087f8c;--deep:#075c68;--mint:#e8f7f5;--ink:#183047;--muted:#647887;--line:#dce8eb;--white:#fff}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font-family:Arial,Helvetica,sans-serif;color:var(--ink);background:linear-gradient(160deg,#e9f7f6 0%,#f6fafb 48%,#eef3f8 100%)}
+.topbar{height:7px;background:linear-gradient(90deg,#087f8c,#35b7a6,#9ad9c9)}
+header{padding:30px 18px 58px;text-align:center;background:radial-gradient(circle at 50% 0%,#159aa1 0,#087f8c 42%,#075c68 100%);color:white}
+.brand{display:flex;align-items:center;justify-content:center;gap:12px}
+.logo{width:54px;height:54px;border-radius:18px;background:#ffffff20;border:1px solid #ffffff55;display:grid;place-items:center;font-size:30px;font-weight:bold;box-shadow:0 8px 22px #003b4433}
+h1{font-size:clamp(21px,5vw,29px);margin:0;letter-spacing:.2px}
+.tagline{margin:9px 0 0;color:#d8f4f0;font-size:14px;letter-spacing:1.5px;text-transform:uppercase}
+main{width:min(92%,470px);margin:-35px auto 30px;position:relative}
+.panel{background:white;border:1px solid #e4edef;border-radius:22px;padding:26px 23px;box-shadow:0 16px 45px #164b5814}
+.eyebrow{display:flex;align-items:center;gap:8px;color:var(--teal);font-size:12px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase}
+.dot{width:8px;height:8px;background:#29b59f;border-radius:50%}
+h2{font-size:25px;margin:13px 0 8px;color:#173b4b}
+.intro{font-size:14px;line-height:1.6;color:var(--muted);margin:0 0 23px}
+label{display:block;font-size:13px;font-weight:700;margin:17px 0 8px;color:#29495a}
+input{display:block;width:100%;padding:15px 14px;border:1px solid var(--line);border-radius:12px;background:#fbfdfd;color:var(--ink);font-size:16px;outline:none;transition:.2s}
+input:focus{border-color:#159aa1;box-shadow:0 0 0 4px #087f8c18;background:white}
+button{width:100%;margin-top:24px;padding:15px;border:0;border-radius:12px;background:linear-gradient(100deg,var(--teal),#119e9e);color:white;font-size:16px;font-weight:700;letter-spacing:.2px;box-shadow:0 8px 18px #087f8c30;cursor:pointer}
+button:disabled{opacity:.65;cursor:wait}
+#message{margin:16px 0 0;text-align:center;color:var(--deep);font-size:14px;line-height:1.5}
+#reportResults{margin-top:18px}
+.report-card{padding:16px;margin-top:12px;border:1px solid var(--line);border-radius:14px;background:#fbfefe}
+.report-card h3{margin:0 0 8px;color:var(--deep);font-size:17px}
+.report-card p{margin:0 0 12px;color:var(--muted);font-size:13px;line-height:1.5}
+.report-link{display:inline-flex;align-items:center;gap:7px;padding:10px 13px;border-radius:9px;background:var(--mint);color:var(--deep);font-weight:700;font-size:13px;text-decoration:none}
+.help{display:flex;gap:10px;align-items:flex-start;margin:18px 4px 0;color:var(--muted);font-size:12px;line-height:1.5}
+.help span{font-size:17px}
+footer{text-align:center;padding:5px 18px 26px;color:#71858e;font-size:12px}
+footer strong{color:#426875}
+@media(max-width:380px){.panel{padding:22px 18px}h2{font-size:22px}}
 </style>
 </head>
-
 <body>
+<div class="topbar"></div>
 <header>
-<h1>Aman Child Care Center</h1>
-<p>Laboratory Reports Portal</p>
+  <div class="brand">
+    <div class="logo" aria-hidden="true">✚</div>
+    <div><h1>Aman Child Care Center</h1><p class="tagline">Laboratory Reports Portal</p></div>
+  </div>
 </header>
-
 <main>
-<h2>Check Your Lab Report</h2>
-<p>Enter your MR Number and Date of Birth.</p>
-
-<form id="reportForm">
-<label for="mr">MR Number</label>
-<input id="mr" type="text" required placeholder="Enter MR Number">
-
-<label for="dob">Date of Birth</label>
-<input id="dob" type="date" required>
-
-<button id="checkButton" type="submit">Check Report</button>
-</form>
-
-<p id="message" role="status"></p>
+  <section class="panel">
+    <div class="eyebrow"><span class="dot"></span> Patient access</div>
+    <h2>Check Your Lab Report</h2>
+    <p class="intro">Enter your Medical Record (MR) Number and date of birth to securely view your completed laboratory reports.</p>
+    <form id="reportForm">
+      <label for="mr">MR Number</label>
+      <input id="mr" type="text" required autocomplete="off" placeholder="e.g. MR-000123">
+      <label for="dob">Date of Birth</label>
+      <input id="dob" type="date" required>
+      <button id="checkButton" type="submit">Check My Report&nbsp; →</button>
+    </form>
+    <p id="message" role="status" aria-live="polite"></p>
+    <div class="help"><span>🔒</span><div>Your details are used only to find your reports. Please make sure your MR Number and date of birth are correct.</div></div>
+  </section>
 </main>
-
-<footer>© Aman Child Care Center</footer>
-
+<footer>© <strong>Aman Child Care Center</strong> · Patient Portal</footer>
 <script type="module">
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
 
@@ -88,91 +73,59 @@ const button = document.getElementById("checkButton");
 
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
-
   const mrNumber = document.getElementById("mr").value.trim();
   const dateOfBirth = document.getElementById("dob").value;
-
   message.textContent = "Report check ho rahi hai...";
   button.disabled = true;
-
   const oldResults = document.getElementById("reportResults");
   if (oldResults) oldResults.remove();
-
   try {
-    const response = await fetch(
-      `${SUPABASE_URL}/functions/v1/patient-report-lookup`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "apikey": SUPABASE_ANON_KEY
-        },
-        body: JSON.stringify({
-          mrNumber,
-          dateOfBirth
-        })
-      }
-    );
-
+    const response = await fetch(`${SUPABASE_URL}/functions/v1/patient-report-lookup`, {
+      method: "POST",
+      headers: {"Content-Type":"application/json","apikey":SUPABASE_ANON_KEY},
+      body: JSON.stringify({mrNumber,dateOfBirth})
+    });
     const data = await response.json();
-
     if (!response.ok) {
-      message.textContent =
-        data.error || data.message || "Report nahi mili. Dobara check karein.";
+      message.textContent = data.error || data.message || "Report nahi mili. Dobara check karein.";
       return;
     }
-
     if (!Array.isArray(data.reports)) {
       message.textContent = "Server se report ka data sahi nahi mila.";
       return;
     }
-
     message.textContent = "Patient: " + (data.patientName || "");
-
     const results = document.createElement("div");
     results.id = "reportResults";
-
-    if (data.reports.length === 0) {
-      results.textContent = "Abhi koi completed report mojood nahi.";
-    }
-
+    if (data.reports.length === 0) results.textContent = "Abhi koi completed report mojood nahi.";
     data.reports.forEach(report => {
       const card = document.createElement("div");
-      card.style.cssText =
-        "padding:15px;margin-top:12px;border:1px solid #ddd;border-radius:8px";
-
+      card.className = "report-card";
       const heading = document.createElement("h3");
       heading.textContent = report.testName || "Lab Report";
       card.appendChild(heading);
-
       const detail = document.createElement("p");
-      detail.textContent =
-        "Report No: " + (report.reportNo || "") +
-        " | Date: " + (report.reportDate || "");
+      detail.textContent = "Report No: " + (report.reportNo || "") + " | Date: " + (report.reportDate || "");
       card.appendChild(detail);
-
       if (report.pdfUrl) {
         const link = document.createElement("a");
         link.href = report.pdfUrl;
         link.target = "_blank";
         link.rel = "noopener";
-        link.textContent = "Open PDF Report";
+        link.className = "report-link";
+        link.textContent = "↗ Open PDF Report";
         card.appendChild(link);
       } else {
         const pending = document.createElement("p");
         pending.textContent = "PDF abhi upload nahi hui.";
         card.appendChild(pending);
       }
-
       results.appendChild(card);
     });
-
     form.after(results);
-
   } catch (error) {
     console.error(error);
-    message.textContent =
-      "Connection error. Internet ya website configuration check karein.";
+    message.textContent = "Connection error. Internet ya website configuration check karein.";
   } finally {
     button.disabled = false;
   }
