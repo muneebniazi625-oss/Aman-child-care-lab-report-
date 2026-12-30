@@ -7,16 +7,49 @@
 <title>Staff Dashboard</title>
 <style>
 body{font-family:Arial;background:#f0f4f8;margin:0;padding:15px}
-.box{background:white;padding:15px;border-radius:10px;margin:12px 0}
+.box{background:white;padding:16px;border-radius:10px;margin:12px 0}
 h2{color:#176b87}
-button,select{padding:10px;margin-top:10px;border-radius:6px}
-button{background:#176b87;color:white;border:0}
+input,select{width:100%;box-sizing:border-box;padding:12px;margin:7px 0;border:1px solid #ccc;border-radius:6px}
+button{background:#176b87;color:white;border:0;padding:12px;border-radius:6px;margin:7px 0;cursor:pointer}
+button:disabled{opacity:.5}
+small{color:#555}
 </style>
 </head>
 <body>
+
 <h2>Staff Dashboard</h2>
 <p id="welcome">Loading...</p>
 <button id="logout">Logout</button>
+
+<div class="box">
+<h3>Create New Patient & Report</h3>
+
+<label>Patient Name</label>
+<input id="patientName" placeholder="Patient full name">
+
+<label>MR Number</label>
+<input id="mrNumber" placeholder="Patient MR number">
+
+<label>Date of Birth</label>
+<input id="dob" type="date">
+
+<label>Phone (Optional)</label>
+<input id="phone" placeholder="Phone number">
+
+<label>Test Name</label>
+<input id="testName" placeholder="e.g. CBC, LFT, RFT">
+
+<label>Report Date</label>
+<input id="reportDate" type="date">
+
+<label>Upload PDF Report</label>
+<input id="pdfFile" type="file" accept="application/pdf">
+
+<button id="saveReport">Save & Upload Report</button>
+<p id="message"></p>
+</div>
+
+<h3>My Reports</h3>
 <div id="reports">Reports loading...</div>
 
 <script type="module">
@@ -34,107 +67,260 @@ SUPABASE_ANON_KEY
 );
 
 const reportsBox = document.getElementById("reports");
+const message = document.getElementById("message");
 
-async function loadReports() {
+let currentUser = null;
+
+async function checkStaff() {
 const {data:{user}} = await supabase.auth.getUser();
 
-if (!user) {
-location.href = "./staff-login.html";
-return;
+if(!user){
+location.href="./staff-login.html";
+return false;
 }
 
-const {data:profile,error:profileError} = await supabase
+const {data:profile,error} = await supabase
 .from("profiles")
 .select("full_name,role,is_active")
 .eq("user_id",user.id)
 .maybeSingle();
 
-if(profileError || !profile ||
-profile.role !== "staff" || !profile.is_active) {
+if(error || !profile ||
+profile.role!=="staff" || !profile.is_active){
 await supabase.auth.signOut();
-location.href = "./staff-login.html";
-return;
+location.href="./staff-login.html";
+return false;
 }
+
+currentUser=user;
 
 document.getElementById("welcome").textContent =
-"Welcome, " + profile.full_name;
+"Welcome, "+profile.full_name;
 
-const {data:reports,error} = await supabase
+return true;
+}
+
+async function uploadPDF(reportId,file){
+if(!file || file.type!=="application/pdf"){
+throw new Error("Please select a PDF file.");
+}
+
+if(file.size>10*1024*1024){
+throw new Error("PDF must be 10 MB or smaller.");
+}
+
+const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,"_");
+const path=reportId+"/"+Date.now()+"-"+safeName;
+
+const {error:uploadError}=await supabase.storage
+.from("lab-reports")
+.upload(path,file,{contentType:"application/pdf"});
+
+if(uploadError) throw uploadError;
+
+const {error:updateError}=await supabase
 .from("reports")
-.select("id,report_no,test_name,report_date,status,patients(full_name,patient_code)")
-.eq("assigned_staff_id",user.id)
+.update({
+file_path:path,
+status:"completed",
+completed_at:new Date().toISOString()
+})
+.eq("id",reportId)
+.eq("assigned_staff_id",currentUser.id);
+
+if(updateError) throw updateError;
+}
+
+document.getElementById("saveReport").onclick=async()=>{
+const btn=document.getElementById("saveReport");
+const name=document.getElementById("patientName").value.trim();
+const mr=document.getElementById("mrNumber").value.trim();
+const dob=document.getElementById("dob").value;
+const phone=document.getElementById("phone").value.trim();
+const test=document.getElementById("testName").value.trim();
+const date=document.getElementById("reportDate").value;
+const file=document.getElementById("pdfFile").files[0];
+
+if(!name || !mr || !dob || !test || !date || !file){
+message.textContent="Please fill all required fields and select PDF.";
+return;
+}
+
+btn.disabled=true;
+message.textContent="Saving report...";
+
+try{
+
+// Check whether this staff member already created this patient
+let {data:patient,error:findError}=await supabase
+.from("patients")
+.select("id,full_name,date_of_birth")
+.eq("patient_code",mr)
+.maybeSingle();
+
+if(findError) throw findError;
+
+if(patient){
+if(patient.date_of_birth!==dob){
+throw new Error("MR number exists but Date of Birth does not match.");
+}
+}else{
+
+const {data:newPatient,error:patientError}=await supabase
+.from("patients")
+.insert({
+patient_code:mr,
+full_name:name,
+date_of_birth:dob,
+phone:phone || null
+})
+.select("id")
+.single();
+
+if(patientError){
+throw new Error(
+"Patient could not be added. MR number may already exist. Please contact Admin."
+);
+}
+
+patient=newPatient;
+}
+
+// Create report assigned to the logged-in staff member
+const reportNo="LAB-"+Date.now();
+
+const {data:report,error:reportError}=await supabase
+.from("reports")
+.insert({
+patient_id:patient.id,
+report_no:reportNo,
+test_name:test,
+report_date:date,
+status:"pending",
+created_by:currentUser.id,
+assigned_staff_id:currentUser.id
+})
+.select("id")
+.single();
+
+if(reportError) throw reportError;
+
+// Upload PDF and mark completed
+await uploadPDF(report.id,file);
+
+message.textContent="Report saved and uploaded successfully!";
+
+document.getElementById("patientName").value="";
+document.getElementById("mrNumber").value="";
+document.getElementById("dob").value="";
+document.getElementById("phone").value="";
+document.getElementById("testName").value="";
+document.getElementById("pdfFile").value="";
+
+await loadReports();
+
+}catch(error){
+message.textContent="Error: "+error.message;
+}
+
+btn.disabled=false;
+};
+
+async function loadReports(){
+
+const {data:reports,error}=await supabase
+.from("reports")
+.select("id,report_no,test_name,report_date,status,file_path,patients(full_name,patient_code)")
+.eq("assigned_staff_id",currentUser.id)
 .order("created_at",{ascending:false});
 
-if(error) {
-reportsBox.textContent = "Error: " + error.message;
+if(error){
+reportsBox.textContent="Error: "+error.message;
 return;
 }
 
-if(!reports || reports.length === 0) {
-reportsBox.textContent = "No reports assigned yet.";
+if(!reports || reports.length===0){
+reportsBox.textContent="No reports yet.";
 return;
 }
 
-reportsBox.innerHTML = "";
+reportsBox.innerHTML="";
 
-reports.forEach(report => {
-const div = document.createElement("div");
-div.className = "box";
+for(const report of reports){
 
-const patient = report.patients?.full_name || "Patient";
-const mr = report.patients?.patient_code || "";
+const div=document.createElement("div");
+div.className="box";
 
-div.innerHTML = `
-<h3>${patient}</h3>
-<p>MR Number: ${mr}</p>
-<p>Report No: ${report.report_no || ""}</p>
-<p>Test: ${report.test_name || ""}</p>
-<p>Date: ${report.report_date || ""}</p>
-<p>Status: ${report.status}</p>
-`;
+const heading=document.createElement("h3");
+heading.textContent=report.patients?.full_name || "Patient";
+div.appendChild(heading);
 
-const select = document.createElement("select");
+const details=document.createElement("p");
+details.textContent=
+"MR: "+(report.patients?.patient_code || "")+
+" | Report: "+report.report_no+
+" | Test: "+report.test_name+
+" | Date: "+report.report_date+
+" | Status: "+report.status;
+div.appendChild(details);
 
-["pending","in_progress","completed"].forEach(status => {
-const option = document.createElement("option");
-option.value = status;
-option.textContent = status;
-if(status === report.status) option.selected = true;
-select.appendChild(option);
-});
+if(report.file_path){
+const {data:urlData,error:urlError}=await supabase.storage
+.from("lab-reports")
+.createSignedUrl(report.file_path,900);
 
-const button = document.createElement("button");
-button.textContent = "Update Status";
+if(!urlError && urlData){
+const link=document.createElement("a");
+link.href=urlData.signedUrl;
+link.target="_blank";
+link.textContent="Open PDF Report";
+div.appendChild(link);
+}
+}
 
-button.onclick = async () => {
-button.disabled = true;
+if(report.status!=="completed"){
+const fileInput=document.createElement("input");
+fileInput.type="file";
+fileInput.accept="application/pdf";
+div.appendChild(fileInput);
 
-const {error} = await supabase
-.from("reports")
-.update({status:select.value})
-.eq("id",report.id);
+const uploadBtn=document.createElement("button");
+uploadBtn.textContent="Upload PDF & Complete";
 
-if(error) {
-alert("Update failed: " + error.message);
-} else {
-alert("Status updated!");
-loadReports();
+uploadBtn.onclick=async()=>{
+const file=fileInput.files[0];
+if(!file){
+alert("Please select a PDF.");
+return;
+}
+
+uploadBtn.disabled=true;
+
+try{
+await uploadPDF(report.id,file);
+alert("PDF uploaded successfully!");
+await loadReports();
+}catch(e){
+alert("Upload failed: "+e.message);
+uploadBtn.disabled=false;
 }
 };
 
-div.appendChild(select);
-div.appendChild(document.createElement("br"));
-div.appendChild(button);
+div.appendChild(uploadBtn);
+}
+
 reportsBox.appendChild(div);
-});
+}
 }
 
-document.getElementById("logout").onclick = async () => {
+document.getElementById("logout").onclick=async()=>{
 await supabase.auth.signOut();
-location.href = "./staff-login.html";
+location.href="./staff-login.html";
 };
 
-loadReports();
+if(await checkStaff()){
+await loadReports();
+}
 </script>
 </body>
 </html>
