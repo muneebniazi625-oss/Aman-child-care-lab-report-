@@ -6,35 +6,59 @@
 <title>Staff Management</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-body{font-family:Arial;background:#f2f6fa;margin:0;padding:20px}
-.container{max-width:600px;margin:auto;background:white;padding:20px;border-radius:12px}
-h2{color:#087e8b}
-input,button{width:100%;padding:13px;margin:8px 0;box-sizing:border-box;border-radius:7px}
-input{border:1px solid #ccc}
-button{background:#087e8b;color:white;border:0;font-weight:bold}
-.staff{border:1px solid #ddd;padding:12px;margin:10px 0;border-radius:8px}
-.danger{background:#c0392b}
-#message{color:#087e8b}
+:root{--navy:#101d35;--navy2:#203653;--gold:#d8b66a;--ink:#1d2a3c;--muted:#718096;--line:#e7edf4;--bg:#f3f5f9}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);font-family:Inter,Arial,sans-serif;color:var(--ink)}
+header{background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;padding:25px 16px;border-bottom:4px solid var(--gold)}
+.head{max-width:760px;margin:auto;display:flex;align-items:center;gap:13px}
+.logo{width:49px;height:49px;border-radius:15px;background:#f3e4bd;color:var(--navy);display:grid;place-items:center;font-size:28px;font-weight:800}
+.eyebrow{font-size:10px;letter-spacing:1.8px;color:#f3e4bd;font-weight:800}
+h1{font-size:21px;margin:5px 0 0;color:#fff}
+main{max-width:760px;margin:24px auto;padding:0 15px 35px}
+.container{background:transparent;max-width:none;margin:0;padding:0}
+#message{background:#fff;border:1px solid var(--line);border-left:4px solid var(--gold);padding:13px 15px;border-radius:10px;color:#58677b;font-size:14px;margin-bottom:16px}
+#panel{display:grid;gap:16px}
+.card{background:#fff;padding:21px;border:1px solid var(--line);border-radius:15px;box-shadow:0 7px 25px rgba(16,29,53,.05)}
+h2{color:var(--navy);font-size:19px;margin:0 0 17px}
+h3{color:var(--navy);font-size:17px;margin:0 0 15px}
+input,button{width:100%;padding:13px;margin:6px 0;box-sizing:border-box;border-radius:9px;font:inherit;font-size:14px;min-height:45px}
+input{border:1px solid #dce3ec;background:#fff;color:var(--ink)}
+input:focus{outline:2px solid #d8b66a55;border-color:var(--gold)}
+button{background:var(--navy);color:white;border:0;font-weight:800;cursor:pointer}
+button:disabled{opacity:.5}
+.staff{border:1px solid var(--line);padding:15px;margin:10px 0;border-radius:12px;background:#fcfdff}
+.staff strong{font-size:15px;color:var(--navy)}
+.staff p{font-size:13px;color:var(--muted);margin:8px 0}
+.staff button{margin-top:8px}
+.danger{background:#fff1f0;color:#a43e38;border:1px solid #f0d1ce}
+#staffList{color:#697789;font-size:14px}
+.back{display:inline-block;color:#f3e4bd;text-decoration:none;font-size:13px;margin-top:12px}
+@media(max-width:520px){header{padding:21px 14px}h1{font-size:18px}main{margin-top:17px;padding:0 12px 28px}.card{padding:17px}}
 </style>
 </head>
 <body>
+<header><div class="head"><div class="logo">+</div><div><div class="eyebrow">AMAN CHILD CARE CENTER</div><h1>Staff Management</h1><a class="back" href="./admin-dashboard.html">← Back to Admin Dashboard</a></div></div></header>
+<main>
 <div class="container">
-<h2>Aman Child Care Center</h2>
-<h3>Staff Management</h3>
 
 <div id="message">Checking admin login...</div>
 
 <div id="panel" hidden>
-<h3>Add New Staff</h3>
+<section class="card">
+<h2>Add New Staff</h2>
 <input id="name" placeholder="Staff Full Name">
 <input id="phone" placeholder="Phone Number">
 <button onclick="addStaff()">Add Staff</button>
+</section>
 
-<h3>Staff Directory</h3>
+<section class="card">
+<h2>Staff Directory</h2>
 <div id="staffList">Loading...</div>
+</section>
 <button onclick="logout()" class="danger">Logout</button>
 </div>
 </div>
+</main>
 
 <script type="module">
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
