@@ -6,32 +6,63 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Admin Dashboard - Aman Child Care Center</title>
 <style>
-body{font-family:Arial;max-width:650px;margin:25px auto;padding:15px;background:#f5f7fa}
-.card{background:white;padding:18px;margin:15px 0;border-radius:10px}
-input,button,select{box-sizing:border-box;width:100%;padding:12px;margin:7px 0}
-button{background:#087b68;color:white;border:0;border-radius:6px;cursor:pointer}
-button:disabled{opacity:.5}
-h2{color:#087b68}
-.report{border-bottom:1px solid #ddd;padding:12px 0}
-.small{font-size:13px;color:#555}
+:root{--navy:#101d35;--navy2:#1b2d4b;--gold:#d8b66a;--gold2:#f3e4bd;--ink:#18243a;--muted:#718096;--line:#e8edf4;--bg:#f3f5f9}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);font-family:Inter,Arial,sans-serif;color:var(--ink)}
+.topbar{background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;padding:27px 18px 30px;border-bottom:4px solid var(--gold)}
+.top-inner{max-width:980px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.brand{display:flex;align-items:center;gap:13px}
+.logo{width:52px;height:52px;border-radius:16px;background:var(--gold2);color:var(--navy);display:grid;place-items:center;font-size:28px;font-weight:800}
+.eyebrow{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--gold2);font-weight:700}
+h1{font-size:22px;margin:5px 0 0;color:#fff}
+.top-tag{border:1px solid rgba(243,228,189,.45);border-radius:30px;padding:9px 13px;color:var(--gold2);font-size:12px;font-weight:700;white-space:nowrap}
+main{max-width:980px;margin:26px auto;padding:0 16px 35px}
+.toolbar{display:flex;justify-content:flex-end;margin-bottom:17px}
+a.manage{display:inline-block;background:var(--gold);color:var(--navy);padding:12px 18px;border-radius:10px;text-decoration:none;font-weight:800;font-size:14px;box-shadow:0 5px 14px #b99b5030}
+#message{background:#fff;border:1px solid var(--line);border-left:4px solid var(--gold);padding:13px 15px;border-radius:10px;color:#526176;font-size:14px;margin:0 0 17px}
+#message a{color:#9a762c;font-weight:700}
+#dashboard{display:grid;grid-template-columns:1fr;gap:18px}
+.card{background:#fff;padding:23px;border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 28px rgba(16,29,53,.055)}
+.card h3{margin:0 0 19px;color:var(--navy);font-size:18px;display:flex;align-items:center;gap:9px}
+.card h3:before{content:"";width:5px;height:21px;background:var(--gold);border-radius:5px}
+form{display:grid;grid-template-columns:1fr 1fr;gap:5px 16px}
+label{display:block;font-size:13px;font-weight:700;color:#526176;margin:9px 0 4px}
+input,button,select{box-sizing:border-box;width:100%;padding:12px 13px;margin:4px 0 9px;border:1px solid #dce3ec;border-radius:9px;background:#fff;color:var(--ink);font:inherit;font-size:14px;min-height:44px}
+input:focus,select:focus{outline:2px solid #d8b66a55;border-color:var(--gold)}
+input[type=file]{padding:9px;font-size:13px}
+form hr{grid-column:1/-1;width:100%;border:0;border-top:1px solid var(--line);margin:10px 0}
+form button{grid-column:1/-1;background:var(--navy);color:#fff;border:0;font-weight:800;cursor:pointer;margin-top:12px}
+button{background:var(--navy);color:#fff;border:0;border-radius:9px;cursor:pointer;font-weight:700;transition:opacity .2s}
+button:hover,a.manage:hover{opacity:.9}
+button:disabled{opacity:.5;cursor:not-allowed}
+#refresh{width:auto;padding:10px 16px;background:#f7f1e3;color:#765b20;border:1px solid #ead9b1;margin:0 0 12px}
+.report{border:1px solid var(--line);padding:15px;margin:10px 0;border-radius:12px;background:#fcfdff}
+.report strong{color:var(--navy);font-size:15px}
+.small{font-size:12px;color:var(--muted);line-height:1.6;margin:7px 0 12px}
+.report label{margin-top:8px}
+.report select{max-width:100%}
+.report button{background:#f4ead2;color:#765b20;border:1px solid #ead9b1}
+#logout{max-width:150px;background:#fff;color:#8a3e3e;border:1px solid #eadada}
+@media(min-width:760px){#dashboard{grid-template-columns:1fr 1fr}.card{padding:25px}}
+@media(max-width:560px){.top-inner{align-items:flex-start}.top-tag{font-size:10px;padding:8px}.logo{width:45px;height:45px}.topbar{padding:22px 15px}h1{font-size:18px}main{margin-top:18px;padding-left:12px;padding-right:12px}.card{padding:17px}form{grid-template-columns:1fr}form hr,form button{grid-column:1}.toolbar{justify-content:stretch}a.manage{width:100%;text-align:center}}
 </style>
 </head>
 <body>
-
-<h2>Aman Child Care Center</h2>
-<h3>Admin Dashboard</h3>
-
-<a href="./staff-management.html"
-style="display:block;background:#087e8b;color:white;padding:14px;text-align:center;text-decoration:none;border-radius:8px;margin:15px 0;font-weight:bold;">
-Manage Staff
-</a>
-
-<p id="message">Account check ho raha hai...</p>
-
-<div id="dashboard" hidden>
-
-<div class="card">
-<h3>New Patient & Report</h3>
+<header class="topbar">
+  <div class="top-inner">
+    <div class="brand">
+      <div class="logo">+</div>
+      <div><div class="eyebrow">AMAN CHILD CARE CENTER</div><h1>Admin Dashboard</h1></div>
+    </div>
+    <div class="top-tag">ADMIN CONTROL PANEL</div>
+  </div>
+</header>
+<main>
+  <div class="toolbar"><a class="manage" href="./staff-management.html">Manage Staff &nbsp; →</a></div>
+  <p id="message">Account check ho raha hai...</p>
+  <div id="dashboard" hidden>
+    <div class="card">
+      <h3>New Patient & Report</h3>
 
 <form id="reportForm">
 <label>Patient MR Number</label>
@@ -69,14 +100,15 @@ Manage Staff
 </form>
 </div>
 
-<div class="card">
-<h3>Recent Reports - Assign / Reassign</h3>
+    <div class="card">
+      <h3>Recent Reports · Assign / Reassign</h3>
 <button id="refresh" type="button">Refresh Reports</button>
 <div id="reports">Loading...</div>
 </div>
 
 <button id="logout">Logout</button>
-</div>
+  </div>
+</main>
 
 <script type="module">
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
