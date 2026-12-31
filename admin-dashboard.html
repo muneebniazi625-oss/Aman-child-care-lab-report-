@@ -520,14 +520,19 @@ if (!filtered.length) {
 list.textContent = allReports.length ? "Is search mein koi report nahi mili." : "Abhi koi report mojood nahi.";
 return;
 }
+const latestUploads = filtered.slice(0,2);
+const note = document.createElement("p");
+note.className = "small";
+note.textContent = "Showing the 2 latest uploads across the hospital. Use MR Number search to view a patient's full report history.";
+list.appendChild(note);
 const groups = new Map();
-filtered.forEach(report => {
+latestUploads.forEach(report => {
  const key = report.patients?.patient_code || report.id;
  if (!groups.has(key)) groups.set(key, []);
  groups.get(key).push(report);
 });
 for (const patientReports of groups.values()) {
- const sorted = [...patientReports].sort((a,b) => String(b.report_date||"").localeCompare(String(a.report_date||"")) || String(b.id).localeCompare(String(a.id)));
+ const sorted = [...patientReports].sort((a,b) => String(b.created_at||"").localeCompare(String(a.created_at||"")));
  const recentWrap = document.createElement("div");
  const olderWrap = document.createElement("div");
  olderWrap.hidden = true;
