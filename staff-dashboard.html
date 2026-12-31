@@ -75,6 +75,14 @@ input[type=file]{padding:9px;font-size:13px}
   <div class="stat-card completed"><div class="stat-label">Completed</div><div class="stat-value" id="statCompleted">—</div></div>
 </section>
 
+<div class="box" id="mrLookupCard">
+<h3>Patient Record Search · MR Number</h3>
+<label for="mrLookupInput">Enter Patient MR Number</label>
+<input id="mrLookupInput" type="search" placeholder="Enter exact MR number">
+<button id="mrLookupButton" type="button" style="width:100%">Check Patient Record</button>
+<div id="mrLookupResult" aria-live="polite"></div>
+</div>
+
 <div class="box">
 <h3>Create New Patient & Report</h3>
 
@@ -137,6 +145,66 @@ const reportsBox = document.getElementById("reports");
 const message = document.getElementById("message");
 
 let currentUser = null;
+
+
+async function searchPatientByMR() {
+  const input = document.getElementById("mrLookupInput");
+  const resultBox = document.getElementById("mrLookupResult");
+  const button = document.getElementById("mrLookupButton");
+  const mr = input.value.trim();
+  resultBox.replaceChildren();
+  if (!mr) { resultBox.textContent = "Please enter an MR number."; return; }
+  button.disabled = true;
+  resultBox.textContent = "Searching patient record...";
+  try {
+    const { data, error } = await supabase
+      .from("staff_report_overview")
+      .select("id,patient_id,patient_name,patient_code,report_no,test_name,report_date,status,file_path,assigned_staff_name")
+      .eq("patient_code", mr)
+      .order("report_date", { ascending: false });
+    if (error) throw error;
+    resultBox.replaceChildren();
+    if (!data || !data.length) {
+      resultBox.textContent = "Is MR number ka koi patient/report record nahi mila.";
+      return;
+    }
+    const patient = data[0];
+    const heading = document.createElement("p");
+    heading.className = "small";
+    heading.textContent = "Patient: " + (patient.patient_name || "—") + " | MR: " + patient.patient_code + " | Total Reports: " + data.length;
+    resultBox.appendChild(heading);
+    data.forEach(async report => {
+      const item = document.createElement("div");
+      item.className = "report";
+      const title = document.createElement("strong");
+      title.textContent = report.test_name + " · " + report.status;
+      const detail = document.createElement("p");
+      detail.className = "small";
+      detail.textContent = "Report No: " + report.report_no + " | Date: " + report.report_date + " | Assigned: " + (report.assigned_staff_name || "Unassigned");
+      item.append(title, detail);
+      if (report.file_path) {
+        const { data: signed, error: signedError } = await supabase.storage.from("lab-reports").createSignedUrl(report.file_path, 900);
+        if (!signedError && signed) {
+          const link = document.createElement("a");
+          link.href = signed.signedUrl;
+          link.target = "_blank";
+          link.rel = "noopener";
+          link.textContent = "Open PDF Report";
+          item.appendChild(link);
+        }
+      }
+      resultBox.appendChild(item);
+    });
+  } catch (error) {
+    resultBox.textContent = "Search error: " + error.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+document.getElementById("mrLookupButton").addEventListener("click", searchPatientByMR);
+document.getElementById("mrLookupInput").addEventListener("keydown", event => {
+  if (event.key === "Enter") searchPatientByMR();
+});
 
 async function checkStaff() {
 const {data:{user}} = await supabase.auth.getUser();
