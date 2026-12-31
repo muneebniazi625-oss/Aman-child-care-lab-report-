@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /admin-login.html
+Disallow: /admin-dashboard.html
+Disallow: /staff-login.html
+Disallow: /staff-dashboard.html
+
+Sitemap: https://muneebniazi625-oss.github.io/Aman-child-care-lab-report-/sitemap.xml
