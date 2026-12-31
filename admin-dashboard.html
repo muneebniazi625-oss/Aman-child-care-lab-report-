@@ -204,6 +204,57 @@ async function searchPatientByMR() {
     heading.className = "small";
     heading.textContent = "Patient: " + (patient.patient_name || "—") + " | MR: " + patient.patient_code + " | Total Reports: " + data.length;
     resultBox.appendChild(heading);
+
+    const uploadPanel = document.createElement("div");
+    uploadPanel.className = "report";
+    uploadPanel.style.background = "#f8fafc";
+    const uploadTitle = document.createElement("strong");
+    uploadTitle.textContent = "＋ Upload Multiple Reports for This Patient";
+    uploadPanel.appendChild(uploadTitle);
+    const dateLabel = document.createElement("label"); dateLabel.textContent = "Report Date"; uploadPanel.appendChild(dateLabel);
+    const dateInput = document.createElement("input"); dateInput.type = "date"; dateInput.value = new Date().toISOString().slice(0,10); uploadPanel.appendChild(dateInput);
+    
+    const testsLabel = document.createElement("label"); testsLabel.textContent = "Test Names (one name per PDF, same order)"; uploadPanel.appendChild(testsLabel);
+    const testsInput = document.createElement("textarea"); testsInput.rows = 3; testsInput.placeholder = "CBC\nLFT\nRFT"; testsInput.style.width = "100%"; testsInput.style.padding = "12px"; testsInput.style.border = "1px solid #d8e4dd"; testsInput.style.borderRadius = "9px"; uploadPanel.appendChild(testsInput);
+    const filesLabel = document.createElement("label"); filesLabel.textContent = "Select Multiple PDF Reports"; uploadPanel.appendChild(filesLabel);
+    const filesInput = document.createElement("input"); filesInput.type = "file"; filesInput.accept = "application/pdf"; filesInput.multiple = true; uploadPanel.appendChild(filesInput);
+    const uploadMany = document.createElement("button"); uploadMany.type = "button"; uploadMany.textContent = "Upload All Reports"; uploadMany.style.width = "100%"; uploadPanel.appendChild(uploadMany);
+    const uploadMsg = document.createElement("p"); uploadMsg.className = "small"; uploadPanel.appendChild(uploadMsg);
+    uploadMany.onclick = async () => {
+      const files = Array.from(filesInput.files || []);
+      const testNames = testsInput.value.split("\n").map(v => v.trim()).filter(Boolean);
+      const date = dateInput.value;
+      
+      if (!date || !files.length || files.some(f => f.type !== "application/pdf" || f.size > 10*1024*1024) || testNames.length !== files.length ) {
+        uploadMsg.textContent = "Har PDF ke liye aik test name, report date aur 10 MB se choti PDF zaroori hai.";
+        return;
+      }
+      uploadMany.disabled = true;
+      try {
+        for (let i = 0; i < files.length; i++) {
+          uploadMsg.textContent = "Uploading report " + (i+1) + " of " + files.length + "...";
+          const reportNo = "LAB-" + Date.now() + "-" + (i+1);
+          
+          const {data:newReport,error:createError} = await supabase.from("reports").insert({
+            patient_id: patient.patient_id, report_no: reportNo, test_name: testNames[i],
+            report_date: date, status: "pending", created_by: currentUser.id,
+            assigned_staff_id: currentUser.id
+          }).select("id").single();
+          if (createError) throw createError;
+          const path = patient.patient_id + "/" + newReport.id + "-" + Date.now() + ".pdf";
+          const {error:storageError} = await supabase.storage.from("lab-reports").upload(path, files[i], {contentType:"application/pdf"});
+          if (storageError) { await supabase.from("reports").delete().eq("id",newReport.id); throw storageError; }
+          const {error:updateError} = await supabase.from("reports").update({file_path:path,status:"completed",completed_at:new Date().toISOString()}).eq("id",newReport.id);
+          if (updateError) throw updateError;
+        }
+        uploadMsg.textContent = files.length + " reports uploaded successfully.";
+        await loadReports();
+        await searchPatientByMR();
+      } catch (error) {
+        uploadMsg.textContent = "Upload error: " + error.message + " (Agar kuch reports upload ho chuki hain to unhein dobara select na karein.)";
+      } finally { uploadMany.disabled = false; }
+    };
+    resultBox.appendChild(uploadPanel);
     data.forEach(async report => {
       const item = document.createElement("div");
       item.className = "report";
