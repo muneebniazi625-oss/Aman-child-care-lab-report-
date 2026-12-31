@@ -84,7 +84,18 @@ input[type=file]{padding:9px;font-size:13px}
 <p id="message"></p>
 </div>
 
-<h3>My Reports</h3>
+<h3>All Staff Reports</h3>
+<div style="display:grid;grid-template-columns:1fr 150px;gap:8px;margin:10px 0">
+  <input id="reportSearch" type="search" placeholder="Search patient, MR, test or report">
+  <select id="statusFilter">
+    <option value="">All statuses</option>
+    <option value="pending">Pending</option>
+    <option value="in_progress">In progress</option>
+    <option value="completed">Completed</option>
+    <option value="cancelled">Cancelled</option>
+  </select>
+</div>
+<button id="refreshReports" type="button">Refresh Reports</button>
 <div id="reports">Reports loading...</div>
 
 </main>
@@ -294,9 +305,8 @@ btn.disabled=false;
 async function loadReports(){
 
 const {data:reports,error}=await supabase
-.from("reports")
-.select("id,patient_id,report_no,test_name,report_date,status,file_path,patients(full_name,patient_code)")
-.eq("assigned_staff_id",currentUser.id)
+.from("staff_report_overview")
+.select("id,patient_id,report_no,test_name,report_date,status,file_path,assigned_staff_id,assigned_staff_name,patient_name,patient_code,created_at")
 .order("created_at",{ascending:false});
 
 if(error){
@@ -309,24 +319,36 @@ reportsBox.textContent="No reports yet.";
 return;
 }
 
-reportsBox.innerHTML="";
+const searchText=document.getElementById("reportSearch").value.trim().toLowerCase();
+const selectedStatus=document.getElementById("statusFilter").value;
+const visibleReports=reports.filter(report=>{
+const haystack=[report.patient_name,report.patient_code,report.report_no,report.test_name,report.assigned_staff_name,report.status].join(" ").toLowerCase();
+return (!searchText || haystack.includes(searchText)) && (!selectedStatus || report.status===selectedStatus);
+});
 
-for(const report of reports){
+reportsBox.replaceChildren();
+if(!visibleReports.length){
+reportsBox.textContent="No reports match this search or status.";
+return;
+}
+
+for(const report of visibleReports){
 
 const div=document.createElement("div");
 div.className="box";
 
 const heading=document.createElement("h3");
-heading.textContent=report.patients?.full_name || "Patient";
+heading.textContent=report.patient_name || "Patient";
 div.appendChild(heading);
 
 const details=document.createElement("p");
 details.textContent=
-"MR: "+(report.patients?.patient_code || "")+
+"MR: "+(report.patient_code || "")+
 " | Report: "+report.report_no+
 " | Test: "+report.test_name+
 " | Date: "+report.report_date+
-" | Status: "+report.status;
+" | Status: "+report.status+
+" | Assigned to: "+(report.assigned_staff_name || "Unassigned");
 div.appendChild(details);
 
 if(report.file_path){
@@ -343,6 +365,8 @@ div.appendChild(link);
 }
 }
 
+// Only the assigned staff member can add or upload reports for this record.
+if(report.assigned_staff_id===currentUser.id){
 // Add another test/report to this same patient without creating a new patient profile
 const addMoreBtn=document.createElement("button");
 addMoreBtn.type="button";
@@ -473,9 +497,14 @@ uploadBtn.disabled=false;
 div.appendChild(uploadBtn);
 }
 
+}
 reportsBox.appendChild(div);
 }
 }
+
+document.getElementById("reportSearch").addEventListener("input",loadReports);
+document.getElementById("statusFilter").addEventListener("change",loadReports);
+document.getElementById("refreshReports").onclick=loadReports;
 
 document.getElementById("logout").onclick=async()=>{
 await supabase.auth.signOut();
