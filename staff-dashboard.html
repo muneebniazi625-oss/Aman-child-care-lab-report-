@@ -262,33 +262,52 @@ document.getElementById("mrLookupInput").addEventListener("keydown", event => {
   if (event.key === "Enter") searchPatientByMR();
 });
 
+function withTimeout(promise, label, ms=12000) {
+let timer;
+return Promise.race([
+promise,
+new Promise((_, reject) => { timer=setTimeout(() => reject(new Error(label+" timed out. Please refresh the page and check your internet connection.")), ms); })
+]).finally(() => clearTimeout(timer));
+}
+
 async function checkStaff() {
-const {data:{user}} = await supabase.auth.getUser();
+const welcome=document.getElementById("welcome");
+welcome.textContent="Checking staff account...";
+try {
+const authResult=await withTimeout(supabase.auth.getUser(),"Staff session check");
+const user=authResult.data?.user;
 
 if(!user){
-location.href="./staff-login.html";
+location.replace("./staff-login.html");
 return false;
 }
 
-const {data:profile,error} = await supabase
-.from("profiles")
+welcome.textContent="Loading staff profile...";
+const {data:profile,error} = await withTimeout(
+supabase.from("profiles")
 .select("full_name,role,is_active")
 .eq("user_id",user.id)
-.maybeSingle();
+.maybeSingle(),
+"Staff profile loading"
+);
 
-if(error || !profile ||
-profile.role!=="staff" || !profile.is_active){
-await supabase.auth.signOut();
-location.href="./staff-login.html";
+if(error) throw error;
+if(!profile || profile.role!=="staff" || !profile.is_active){
+welcome.textContent="Staff account is not active or authorized. Returning to login...";
+supabase.auth.signOut({scope:"local"}).catch(()=>{});
+location.replace("./staff-login.html");
 return false;
 }
 
 currentUser=user;
-
-document.getElementById("welcome").textContent =
-"Welcome, "+profile.full_name;
-
+welcome.textContent="Welcome, "+(profile.full_name || "Staff");
 return true;
+} catch(error) {
+welcome.textContent="Staff profile error: "+(error?.message || "Unknown error");
+reportsBox.textContent="Dashboard could not finish loading. Please refresh the page. If this continues, share the error shown above.";
+console.error("Staff dashboard check error:",error);
+return false;
+}
 }
 
 async function uploadPDF(reportId,file){
@@ -446,10 +465,23 @@ btn.disabled=false;
 };
 
 async function loadReports(){
-const {data:reports,error}=await supabase.from("staff_report_overview")
+reportsBox.textContent="Loading reports...";
+let result;
+try {
+result=await withTimeout(
+supabase.from("staff_report_overview")
 .select("id,patient_id,report_no,test_name,report_date,status,file_path,assigned_staff_id,assigned_staff_name,patient_name,patient_code,created_at")
-.order("created_at",{ascending:false});
-if(error){reportsBox.textContent="Error: "+error.message;return;}
+.order("created_at",{ascending:false}),
+"Reports loading",
+15000
+);
+} catch(error) {
+reportsBox.textContent="Reports loading error: "+(error?.message || "Unknown error")+" Please refresh the page.";
+console.error("Staff reports loading error:",error);
+return;
+}
+const {data:reports,error}=result;
+if(error){reportsBox.textContent="Reports loading error: "+error.message;return;}
 const reportRows=reports||[];
 document.getElementById("statAll").textContent=reportRows.length.toLocaleString();
 document.getElementById("statPending").textContent=reportRows.filter(r=>r.status==="pending"||r.status==="in_progress").length.toLocaleString();
@@ -527,8 +559,17 @@ document.getElementById("statusFilter").addEventListener("change",loadReports);
 document.getElementById("refreshReports").onclick=loadReports;
 
 document.getElementById("logout").onclick=async()=>{
-await supabase.auth.signOut();
-location.href="./staff-login.html";
+const button=document.getElementById("logout");
+button.disabled=true;
+button.textContent="Logging out...";
+try {
+// Clear this device's saved session locally so logout does not wait on a network response.
+await withTimeout(supabase.auth.signOut({scope:"local"}),"Logout",5000);
+} catch(error) {
+console.error("Staff logout warning:",error);
+} finally {
+location.replace("./staff-login.html");
+}
 };
 
 if(await checkStaff()){
