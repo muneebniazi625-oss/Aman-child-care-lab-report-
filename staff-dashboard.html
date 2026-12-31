@@ -202,6 +202,34 @@ if(patient.date_of_birth!==dob){
 throw new Error("MR number exists but Date of Birth does not match.");
 }
 }else{
+// Patient may already exist but be hidden by staff-only RLS.
+// This secure RPC matches exact MR + DOB and creates a report assigned to this staff member.
+const existingReportNo="LAB-"+Date.now();
+const {data:existingReportId,error:existingPatientError}=await supabase.rpc(
+"create_report_for_existing_patient",
+{
+p_mr_number:mr,
+p_date_of_birth:dob,
+p_test_name:test,
+p_report_date:date,
+p_report_no:existingReportNo
+}
+);
+
+if(existingPatientError) throw existingPatientError;
+
+if(existingReportId){
+await uploadPDF(existingReportId,file);
+message.textContent="New report saved for existing patient and uploaded successfully!";
+document.getElementById("patientName").value="";
+document.getElementById("mrNumber").value="";
+document.getElementById("dob").value="";
+document.getElementById("phone").value="";
+document.getElementById("testName").value="";
+document.getElementById("pdfFile").value="";
+await loadReports();
+return;
+}
 
 const {data:newPatient,error:patientError}=await supabase
 .from("patients")
@@ -216,7 +244,7 @@ phone:phone || null
 
 if(patientError){
 throw new Error(
-"Patient could not be added. MR number may already exist. Please contact Admin."
+"Patient could not be added. Check MR Number and Date of Birth, or contact Admin."
 );
 }
 
