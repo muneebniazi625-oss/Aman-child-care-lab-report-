@@ -462,10 +462,12 @@ return (!searchText||haystack.includes(searchText))&&(!selectedStatus||report.st
 });
 reportsBox.replaceChildren();
 if(!visibleReports.length){reportsBox.textContent=reportRows.length?"No reports match this search or status.":"No reports yet.";return;}
+const latestUploads=visibleReports.slice(0,2);
+const note=document.createElement("p");note.className="small";note.textContent="Showing the 2 latest uploads across the hospital. Use MR Number search to view a patient's full report history.";reportsBox.appendChild(note);
 const groups=new Map();
-visibleReports.forEach(report=>{if(!groups.has(report.patient_id))groups.set(report.patient_id,[]);groups.get(report.patient_id).push(report);});
+latestUploads.forEach(report=>{if(!groups.has(report.patient_id))groups.set(report.patient_id,[]);groups.get(report.patient_id).push(report);});
 for(const patientReports of groups.values()){
-const sorted=[...patientReports].sort((a,b)=>String(b.report_date||"").localeCompare(String(a.report_date||""))||String(b.created_at||"").localeCompare(String(a.created_at||"")));
+const sorted=[...patientReports].sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||"")));
 const group=document.createElement("section");
 const heading=document.createElement("h3");heading.className="section-heading";
 heading.textContent=(sorted[0].patient_name||"Patient")+" · MR "+(sorted[0].patient_code||"—")+" · "+sorted.length+" report(s)";
