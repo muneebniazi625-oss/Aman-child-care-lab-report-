@@ -267,7 +267,7 @@ async function loadReports(){
 
 const {data:reports,error}=await supabase
 .from("reports")
-.select("id,report_no,test_name,report_date,status,file_path,patients(full_name,patient_code)")
+.select("id,patient_id,report_no,test_name,report_date,status,file_path,patients(full_name,patient_code)")
 .eq("assigned_staff_id",currentUser.id)
 .order("created_at",{ascending:false});
 
@@ -314,6 +314,105 @@ link.textContent="Open PDF Report";
 div.appendChild(link);
 }
 }
+
+// Add another test/report to this same patient without creating a new patient profile
+const addMoreBtn=document.createElement("button");
+addMoreBtn.type="button";
+addMoreBtn.textContent="＋ Add More Report for This Patient";
+addMoreBtn.style.background="#e8f4ef";
+addMoreBtn.style.color="#176b57";
+addMoreBtn.style.width="100%";
+div.appendChild(addMoreBtn);
+
+addMoreBtn.onclick=()=>{
+const existingForm=div.querySelector(".add-more-report-form");
+if(existingForm){
+existingForm.remove();
+addMoreBtn.textContent="＋ Add More Report for This Patient";
+return;
+}
+
+const form=document.createElement("div");
+form.className="add-more-report-form";
+form.style.cssText="background:#f0f8f3;border:1px solid #d8e9df;border-radius:10px;padding:13px;margin-top:8px";
+
+const formTitle=document.createElement("strong");
+formTitle.textContent="New report for "+(report.patients?.full_name || "this patient");
+form.appendChild(formTitle);
+
+const testLabel=document.createElement("label");
+testLabel.textContent="Test Name";
+form.appendChild(testLabel);
+const testInput=document.createElement("input");
+testInput.placeholder="e.g. RFT, CBC, LFT";
+testInput.required=true;
+form.appendChild(testInput);
+
+const dateLabel=document.createElement("label");
+dateLabel.textContent="Report Date";
+form.appendChild(dateLabel);
+const dateInput=document.createElement("input");
+dateInput.type="date";
+dateInput.value=new Date().toISOString().slice(0,10);
+dateInput.required=true;
+form.appendChild(dateInput);
+
+const pdfLabel=document.createElement("label");
+pdfLabel.textContent="Upload PDF Report";
+form.appendChild(pdfLabel);
+const pdfInput=document.createElement("input");
+pdfInput.type="file";
+pdfInput.accept="application/pdf";
+pdfInput.required=true;
+form.appendChild(pdfInput);
+
+const submit=document.createElement("button");
+submit.type="button";
+submit.textContent="Save & Upload New Report";
+submit.style.width="100%";
+form.appendChild(submit);
+
+const formMessage=document.createElement("p");
+formMessage.style.cssText="font-size:13px;line-height:1.5";
+form.appendChild(formMessage);
+
+submit.onclick=async()=>{
+const testName=testInput.value.trim();
+const reportDate=dateInput.value;
+const pdf=pdfInput.files[0];
+if(!testName || !reportDate || !pdf){
+formMessage.textContent="Please enter test name, report date and select PDF.";
+return;
+}
+submit.disabled=true;
+formMessage.textContent="Saving and uploading report...";
+try{
+const newReportNo="LAB-"+Date.now();
+const {data:newReport,error:createError}=await supabase
+.from("reports")
+.insert({
+patient_id:report.patient_id,
+report_no:newReportNo,
+test_name:testName,
+report_date:reportDate,
+status:"pending",
+created_by:currentUser.id,
+assigned_staff_id:currentUser.id
+})
+.select("id")
+.single();
+if(createError) throw createError;
+await uploadPDF(newReport.id,pdf);
+alert("New report uploaded. Status is Completed.");
+await loadReports();
+}catch(e){
+formMessage.textContent="Error: "+e.message;
+submit.disabled=false;
+}
+};
+div.appendChild(form);
+addMoreBtn.textContent="Close Add Report Form";
+};
 
 if(report.status!=="completed"){
 const fileInput=document.createElement("input");
