@@ -140,20 +140,24 @@ button:disabled{opacity:.5;cursor:not-allowed}
 </div>
 
     <div class="card">
-      <h3>Reports Management · Assign / Reassign</h3>
-<div class="report-tools">
-  <input id="reportSearch" type="search" placeholder="Search MR, patient, report or test">
-  <select id="statusFilter">
-    <option value="">All statuses</option>
-    <option value="pending">Pending</option>
-    <option value="in_progress">In progress</option>
-    <option value="completed">Completed</option>
-    <option value="cancelled">Cancelled</option>
-  </select>
-</div>
-<button id="refresh" type="button">Refresh Reports</button>
-<div id="reports">Loading...</div>
-</div>
+      <h3>Latest 2 Updated Reports</h3>
+      <button id="refresh" type="button">Refresh Reports</button>
+      <div id="reports">Loading...</div>
+    </div>
+    <div class="card" id="allReportsCard">
+      <h3>All Reports · Search Records</h3>
+      <div class="report-tools">
+        <input id="allReportSearch" type="search" placeholder="Search MR, patient name, report no. or test">
+        <select id="allStatusFilter">
+          <option value="">All statuses</option>
+          <option value="pending">Pending</option>
+          <option value="in_progress">In progress</option>
+          <option value="completed">Completed</option>
+          <option value="cancelled">Cancelled</option>
+        </select>
+      </div>
+      <div id="allReportsList">All reports loading...</div>
+    </div>
 
 <button id="logout">Logout</button>
   </div>
@@ -492,7 +496,7 @@ list.textContent = "Loading...";
 
 const { data, error } = await supabase
 .from("reports")
-.select("id,report_no,test_name,report_date,status,assigned_staff_id,file_path,patients(full_name,patient_code)")
+.select("id,report_no,test_name,report_date,status,assigned_staff_id,file_path,created_at,patients(full_name,patient_code)")
 .order("created_at", { ascending: false })
 .limit(200);
 
@@ -503,100 +507,86 @@ return;
 
 allReports = data || [];
 renderReports();
+renderAllReports();
 await loadDashboardStats();
 }
 
-function renderReports() {
-const list = document.getElementById("reports");
-const query = document.getElementById("reportSearch").value.trim().toLowerCase();
-const status = document.getElementById("statusFilter").value;
-const filtered = allReports.filter(report => {
-const patient = report.patients || {};
-const haystack = [patient.full_name, patient.patient_code, report.report_no, report.test_name, report.status].join(" ").toLowerCase();
-return (!query || haystack.includes(query)) && (!status || report.status === status);
-});
-list.replaceChildren();
-if (!filtered.length) {
-list.textContent = allReports.length ? "Is search mein koi report nahi mili." : "Abhi koi report mojood nahi.";
-return;
-}
-const latestUploads = filtered.slice(0,2);
-const note = document.createElement("p");
-note.className = "small";
-note.textContent = "Showing the 2 latest uploads across the hospital. Use MR Number search to view a patient's full report history.";
-list.appendChild(note);
-const groups = new Map();
-latestUploads.forEach(report => {
- const key = report.patients?.patient_code || report.id;
- if (!groups.has(key)) groups.set(key, []);
- groups.get(key).push(report);
-});
-for (const patientReports of groups.values()) {
- const sorted = [...patientReports].sort((a,b) => String(b.created_at||"").localeCompare(String(a.created_at||"")));
- const recentWrap = document.createElement("div");
- const olderWrap = document.createElement("div");
- olderWrap.hidden = true;
- sorted.forEach((report,index) => {
+function createAdminReportCard(report) {
  const item = document.createElement("div");
  item.className = "report";
+ const patient = report.patients || {};
  const heading = document.createElement("strong");
- heading.textContent = (report.patients?.full_name || "Patient") + " · " + report.test_name;
+ heading.textContent = (patient.full_name || "Patient") + " · " + report.test_name;
  const detail = document.createElement("p");
  detail.className = "small";
- detail.textContent = "MR: " + (report.patients?.patient_code || "—") + " | Report No: " + report.report_no + " | Date: " + report.report_date + " | Status: " + report.status;
+ detail.textContent = "MR: " + (patient.patient_code || "—") + " | Report No: " + report.report_no + " | Date: " + report.report_date + " | Status: " + report.status;
+ item.append(heading, detail);
+ if (report.file_path) {
+  const openLink = document.createElement("a"); openLink.href = "#"; openLink.textContent = "Open PDF";
+  openLink.onclick = async event => { event.preventDefault(); const {data,error} = await supabase.storage.from("lab-reports").createSignedUrl(report.file_path,900); if(error) message.textContent = "PDF link error: " + error.message; else window.open(data.signedUrl,"_blank","noopener"); };
+  const downloadLink = document.createElement("a"); downloadLink.href = "#"; downloadLink.textContent = "Download PDF";
+  downloadLink.onclick = async event => { event.preventDefault(); const {data,error} = await supabase.storage.from("lab-reports").createSignedUrl(report.file_path,900,{download:report.report_no+".pdf"}); if(error) message.textContent = "PDF download error: " + error.message; else window.location.href = data.signedUrl; };
+  item.append(openLink, downloadLink);
+ }
  const label = document.createElement("label"); label.textContent = "Assigned Staff:";
  const select = makeStaffSelect(report.assigned_staff_id);
- const save = document.createElement("button"); save.type="button"; save.textContent="Save Staff Assignment";
+ const save = document.createElement("button"); save.type = "button"; save.textContent = "Save Staff Assignment";
  save.onclick = async () => {
-  save.disabled=true;
-  const {error:updateError}=await supabase.from("reports").update({assigned_staff_id:select.value||null}).eq("id",report.id);
-  save.disabled=false;
-  if(updateError) message.textContent="Assignment error: "+updateError.message;
-  else {message.textContent="Staff assignment successfully updated!"; await loadReports();}
+  save.disabled = true;
+  const {error:updateError} = await supabase.from("reports").update({assigned_staff_id:select.value||null}).eq("id",report.id);
+  save.disabled = false;
+  if(updateError) message.textContent = "Assignment error: " + updateError.message;
+  else { message.textContent = "Staff assignment successfully updated!"; await loadReports(); }
  };
- item.append(heading,detail);
- if(report.file_path){
-  const openLink=document.createElement("a"); openLink.href="#"; openLink.textContent="Open PDF";
-  openLink.onclick=async event=>{event.preventDefault();const {data,error}=await supabase.storage.from("lab-reports").createSignedUrl(report.file_path,900);if(error)message.textContent="PDF link error: "+error.message;else window.open(data.signedUrl,"_blank","noopener");};
-  const downloadLink=document.createElement("a"); downloadLink.href="#"; downloadLink.textContent="Download PDF";
-  downloadLink.onclick=async event=>{event.preventDefault();const {data,error}=await supabase.storage.from("lab-reports").createSignedUrl(report.file_path,900,{download:report.report_no+".pdf"});if(error)message.textContent="PDF download error: "+error.message;else window.location.href=data.signedUrl;};
-  item.append(openLink,downloadLink);
- }
- const deleteButton=document.createElement("button"); deleteButton.type="button"; deleteButton.className="delete-report"; deleteButton.textContent="Delete Report";
- deleteButton.onclick=async()=>{
-  const patientName=report.patients?.full_name||"Patient";
-  if(!window.confirm("Permanently delete this report?\\nPatient: "+patientName+"\\nMR: "+(report.patients?.patient_code||"—")+"\\nReport: "+report.report_no+"\\nPDF and report record will be deleted; patient record will remain."))return;
-  deleteButton.disabled=true; deleteButton.textContent="Deleting..."; message.textContent="Report delete ho rahi hai...";
-  try{
-   if(report.file_path){const {error:storageError}=await supabase.storage.from("lab-reports").remove([report.file_path]);if(storageError)throw new Error("PDF delete nahi hui: "+storageError.message);}
+ const deleteButton = document.createElement("button"); deleteButton.type = "button"; deleteButton.className = "delete-report"; deleteButton.textContent = "Delete Report";
+ deleteButton.onclick = async () => {
+  if(!window.confirm("Permanently delete this report?\\nPatient: "+(patient.full_name||"Patient")+"\\nMR: "+(patient.patient_code||"—")+"\\nReport: "+report.report_no+"\\nPDF and report record will be deleted; patient record will remain.")) return;
+  deleteButton.disabled = true; deleteButton.textContent = "Deleting..."; message.textContent = "Report delete ho rahi hai...";
+  try {
+   if(report.file_path){ const {error:storageError}=await supabase.storage.from("lab-reports").remove([report.file_path]); if(storageError) throw new Error("PDF delete nahi hui: "+storageError.message); }
    const {error:deleteError}=await supabase.from("reports").delete().eq("id",report.id);
-   if(deleteError)throw new Error(deleteError.message);
-   message.textContent="Report aur PDF delete ho gayi. Patient record محفوظ hai."; await loadReports();
-  }catch(error){message.textContent="Delete error: "+error.message;deleteButton.disabled=false;deleteButton.textContent="Delete Report";}
+   if(deleteError) throw new Error(deleteError.message);
+   message.textContent = "Report aur PDF delete ho gayi. Patient record محفوظ hai."; await loadReports();
+  } catch(error) { message.textContent = "Delete error: "+error.message; deleteButton.disabled=false; deleteButton.textContent="Delete Report"; }
  };
  item.append(label,select,save,deleteButton);
- (index<2?recentWrap:olderWrap).appendChild(item);
- });
- const patientTitle=document.createElement("p"); patientTitle.className="small";
- patientTitle.style.fontWeight="800";
- patientTitle.textContent=(sorted[0].patients?.full_name||"Patient")+" · MR "+(sorted[0].patients?.patient_code||"—")+" · "+sorted.length+" report(s)";
- list.append(patientTitle,recentWrap);
- if(sorted.length>2){
-  const toggle=document.createElement("button"); toggle.type="button"; toggle.className="older-reports-toggle";
-  toggle.textContent="Show "+(sorted.length-2)+" older reports";
-  toggle.style.cssText="width:100%;margin:0 0 12px;background:#eef2f7;color:#34445c;border:1px solid #dbe3ee";
-  toggle.onclick=()=>{olderWrap.hidden=!olderWrap.hidden;toggle.textContent=olderWrap.hidden?"Show "+(sorted.length-2)+" older reports":"Hide older reports";};
-  list.append(toggle,olderWrap);
- }
+ return item;
 }
+
+function renderReports() {
+ const list = document.getElementById("reports");
+ list.replaceChildren();
+ const latest = allReports.slice(0,2);
+ if (!latest.length) { list.textContent = "Abhi koi report mojood nahi."; return; }
+ const note = document.createElement("p"); note.className = "small";
+ note.textContent = "Yahan sirf hospital ki 2 latest updated reports dikhai ja rahi hain. Baqi tamam reports neeche All Reports card mein search karein.";
+ list.appendChild(note);
+ latest.forEach(report => list.appendChild(createAdminReportCard(report)));
+}
+
+function renderAllReports() {
+ const list = document.getElementById("allReportsList");
+ const query = document.getElementById("allReportSearch").value.trim().toLowerCase();
+ const status = document.getElementById("allStatusFilter").value;
+ const filtered = allReports.filter(report => {
+  const patient = report.patients || {};
+  const haystack = [patient.full_name,patient.patient_code,report.report_no,report.test_name,report.status].join(" ").toLowerCase();
+  return (!query || haystack.includes(query)) && (!status || report.status === status);
+ });
+ list.replaceChildren();
+ if (!filtered.length) { list.textContent = allReports.length ? "Is search mein koi report nahi mili." : "Abhi koi report mojood nahi."; return; }
+ const count = document.createElement("p"); count.className = "small";
+ count.textContent = "Total matching reports: " + filtered.length;
+ list.appendChild(count);
+ filtered.forEach(report => list.appendChild(createAdminReportCard(report)));
 }
 document.getElementById("refresh").onclick = async () => {
 await loadStaff();
 await loadReports();
 };
 
-document.getElementById("reportSearch").addEventListener("input", renderReports);
-document.getElementById("statusFilter").addEventListener("change", renderReports);
+document.getElementById("allReportSearch").addEventListener("input", renderAllReports);
+document.getElementById("allStatusFilter").addEventListener("change", renderAllReports);
 
 function csvCell(value) {
 if (value === null || value === undefined) return "";
