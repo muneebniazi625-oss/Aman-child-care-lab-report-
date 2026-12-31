@@ -127,6 +127,27 @@ input[type=file]{padding:9px;font-size:13px}
 
 </main>
 
+<!-- Independent emergency logout: works even if the Supabase module fails to start. -->
+<script>
+(function () {
+  var logoutButton = document.getElementById("logout");
+  if (!logoutButton) return;
+  logoutButton.addEventListener("click", function () {
+    logoutButton.disabled = true;
+    logoutButton.textContent = "Logging out...";
+    try {
+      Object.keys(localStorage).forEach(function (key) {
+        if (key.indexOf("sb-") === 0 && key.endsWith("-auth-token")) {
+          localStorage.removeItem(key);
+        }
+      });
+      sessionStorage.clear();
+    } catch (e) {}
+    window.location.replace("./staff-login.html?loggedout=1");
+  }, true);
+})();
+</script>
+
 <script type="module">
 import { createClient } from
 "https://esm.sh/@supabase/supabase-js@2";
