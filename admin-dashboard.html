@@ -238,7 +238,7 @@ async function searchPatientByMR() {
           const {data:newReport,error:createError} = await supabase.from("reports").insert({
             patient_id: patient.patient_id, report_no: reportNo, test_name: testNames[i],
             report_date: date, status: "pending", created_by: currentUser.id,
-            assigned_staff_id: currentUser.id
+            assigned_staff_id: null
           }).select("id").single();
           if (createError) throw createError;
           const path = patient.patient_id + "/" + newReport.id + "-" + Date.now() + ".pdf";
