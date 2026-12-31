@@ -390,210 +390,80 @@ btn.disabled=false;
 };
 
 async function loadReports(){
-
-const {data:reports,error}=await supabase
-.from("staff_report_overview")
+const {data:reports,error}=await supabase.from("staff_report_overview")
 .select("id,patient_id,report_no,test_name,report_date,status,file_path,assigned_staff_id,assigned_staff_name,patient_name,patient_code,created_at")
 .order("created_at",{ascending:false});
-
-if(error){
-reportsBox.textContent="Error: "+error.message;
-return;
-}
-
-const reportRows = reports || [];
-document.getElementById("statAll").textContent = reportRows.length.toLocaleString();
-document.getElementById("statPending").textContent = reportRows.filter(r => r.status === "pending" || r.status === "in_progress").length.toLocaleString();
-document.getElementById("statCompleted").textContent = reportRows.filter(r => r.status === "completed").length.toLocaleString();
-
-if(reportRows.length===0){
-reportsBox.textContent="No reports yet.";
-return;
-}
-
+if(error){reportsBox.textContent="Error: "+error.message;return;}
+const reportRows=reports||[];
+document.getElementById("statAll").textContent=reportRows.length.toLocaleString();
+document.getElementById("statPending").textContent=reportRows.filter(r=>r.status==="pending"||r.status==="in_progress").length.toLocaleString();
+document.getElementById("statCompleted").textContent=reportRows.filter(r=>r.status==="completed").length.toLocaleString();
 const searchText=document.getElementById("reportSearch").value.trim().toLowerCase();
 const selectedStatus=document.getElementById("statusFilter").value;
 const visibleReports=reportRows.filter(report=>{
 const haystack=[report.patient_name,report.patient_code,report.report_no,report.test_name,report.assigned_staff_name,report.status].join(" ").toLowerCase();
-return (!searchText || haystack.includes(searchText)) && (!selectedStatus || report.status===selectedStatus);
+return (!searchText||haystack.includes(searchText))&&(!selectedStatus||report.status===selectedStatus);
 });
-
 reportsBox.replaceChildren();
-if(!visibleReports.length){
-reportsBox.textContent="No reports match this search or status.";
-return;
-}
-
-for(const report of visibleReports){
-
-const div=document.createElement("div");
-div.className="box";
-
-const heading=document.createElement("h3");
-heading.textContent=report.patient_name || "Patient";
-div.appendChild(heading);
-
+if(!visibleReports.length){reportsBox.textContent=reportRows.length?"No reports match this search or status.":"No reports yet.";return;}
+const groups=new Map();
+visibleReports.forEach(report=>{if(!groups.has(report.patient_id))groups.set(report.patient_id,[]);groups.get(report.patient_id).push(report);});
+for(const patientReports of groups.values()){
+const sorted=[...patientReports].sort((a,b)=>String(b.report_date||"").localeCompare(String(a.report_date||""))||String(b.created_at||"").localeCompare(String(a.created_at||"")));
+const group=document.createElement("section");
+const heading=document.createElement("h3");heading.className="section-heading";
+heading.textContent=(sorted[0].patient_name||"Patient")+" · MR "+(sorted[0].patient_code||"—")+" · "+sorted.length+" report(s)";
+group.appendChild(heading);
+const recentWrap=document.createElement("div");
+const olderWrap=document.createElement("div");olderWrap.hidden=true;
+for(let index=0;index<sorted.length;index++){
+const report=sorted[index];
+const div=document.createElement("div");div.className="box";
 const details=document.createElement("p");
-details.textContent=
-"MR: "+(report.patient_code || "")+
-" | Report: "+report.report_no+
-" | Test: "+report.test_name+
-" | Date: "+report.report_date+
-" | Status: "+report.status+
-" | Assigned to: "+(report.assigned_staff_name || "Unassigned");
+details.textContent="Report: "+report.report_no+" | Test: "+report.test_name+" | Date: "+report.report_date+" | Status: "+report.status+" | Assigned to: "+(report.assigned_staff_name||"Unassigned");
 div.appendChild(details);
-
 if(report.file_path){
-const {data:urlData,error:urlError}=await supabase.storage
-.from("lab-reports")
-.createSignedUrl(report.file_path,900);
-
-if(!urlError && urlData){
-const link=document.createElement("a");
-link.href=urlData.signedUrl;
-link.target="_blank";
-link.textContent="Open PDF Report";
-div.appendChild(link);
+const {data:urlData,error:urlError}=await supabase.storage.from("lab-reports").createSignedUrl(report.file_path,900);
+if(!urlError&&urlData){const link=document.createElement("a");link.href=urlData.signedUrl;link.target="_blank";link.rel="noopener";link.textContent="Open PDF Report";div.appendChild(link);}
 }
-}
-
-// Only the assigned staff member can add or upload reports for this record.
 if(report.assigned_staff_id===currentUser.id){
-// Add another test/report to this same patient without creating a new patient profile
-const addMoreBtn=document.createElement("button");
-addMoreBtn.type="button";
-addMoreBtn.textContent="＋ Add More Report for This Patient";
-addMoreBtn.style.background="#e8f4ef";
-addMoreBtn.style.color="#176b57";
-addMoreBtn.style.width="100%";
-div.appendChild(addMoreBtn);
-
+const addMoreBtn=document.createElement("button");addMoreBtn.type="button";addMoreBtn.textContent="＋ Add More Report for This Patient";addMoreBtn.style.cssText="background:#e8f4ef;color:#176b57;width:100%";
 addMoreBtn.onclick=()=>{
-const existingForm=div.querySelector(".add-more-report-form");
-if(existingForm){
-existingForm.remove();
-addMoreBtn.textContent="＋ Add More Report for This Patient";
-return;
-}
-
-const form=document.createElement("div");
-form.className="add-more-report-form";
-form.style.cssText="background:#f0f8f3;border:1px solid #d8e9df;border-radius:10px;padding:13px;margin-top:8px";
-
-const formTitle=document.createElement("strong");
-formTitle.textContent="New report for "+(report.patients?.full_name || "this patient");
-form.appendChild(formTitle);
-
-const testLabel=document.createElement("label");
-testLabel.textContent="Test Name";
-form.appendChild(testLabel);
-const testInput=document.createElement("input");
-testInput.placeholder="e.g. RFT, CBC, LFT";
-testInput.required=true;
-form.appendChild(testInput);
-
-const dateLabel=document.createElement("label");
-dateLabel.textContent="Report Date";
-form.appendChild(dateLabel);
-const dateInput=document.createElement("input");
-dateInput.type="date";
-dateInput.value=new Date().toISOString().slice(0,10);
-dateInput.required=true;
-form.appendChild(dateInput);
-
-const pdfLabel=document.createElement("label");
-pdfLabel.textContent="Upload PDF Report";
-form.appendChild(pdfLabel);
-const pdfInput=document.createElement("input");
-pdfInput.type="file";
-pdfInput.accept="application/pdf";
-pdfInput.required=true;
-form.appendChild(pdfInput);
-
-const submit=document.createElement("button");
-submit.type="button";
-submit.textContent="Save & Upload New Report";
-submit.style.width="100%";
-form.appendChild(submit);
-
-const formMessage=document.createElement("p");
-formMessage.style.cssText="font-size:13px;line-height:1.5";
-form.appendChild(formMessage);
-
-submit.onclick=async()=>{
-const testName=testInput.value.trim();
-const reportDate=dateInput.value;
-const pdf=pdfInput.files[0];
-if(!testName || !reportDate || !pdf){
-formMessage.textContent="Please enter test name, report date and select PDF.";
-return;
-}
-submit.disabled=true;
-formMessage.textContent="Saving and uploading report...";
-try{
-const newReportNo="LAB-"+Date.now();
-const {data:newReport,error:createError}=await supabase
-.from("reports")
-.insert({
-patient_id:report.patient_id,
-report_no:newReportNo,
-test_name:testName,
-report_date:reportDate,
-status:"pending",
-created_by:currentUser.id,
-assigned_staff_id:currentUser.id
-})
-.select("id")
-.single();
-if(createError) throw createError;
-await uploadPDF(newReport.id,pdf);
-alert("New report uploaded. Status is Completed.");
-await loadReports();
-}catch(e){
-formMessage.textContent="Error: "+e.message;
-submit.disabled=false;
-}
+ const existingForm=div.querySelector(".add-more-report-form");if(existingForm){existingForm.remove();return;}
+ const form=document.createElement("div");form.className="add-more-report-form";form.style.cssText="background:#f0f8f3;border:1px solid #d8e9df;border-radius:10px;padding:13px;margin-top:8px";
+ const title=document.createElement("strong");title.textContent="New report for "+(report.patient_name||"this patient");form.appendChild(title);
+ const testInput=document.createElement("input");testInput.placeholder="Test name (e.g. CBC)";form.appendChild(testInput);
+ const dateInput=document.createElement("input");dateInput.type="date";dateInput.value=new Date().toISOString().slice(0,10);form.appendChild(dateInput);
+ const pdfInput=document.createElement("input");pdfInput.type="file";pdfInput.accept="application/pdf";form.appendChild(pdfInput);
+ const dobInput=document.createElement("input");dobInput.type="date";dobInput.setAttribute("aria-label","Patient date of birth");dobInput.placeholder="Patient DOB (verification)";form.appendChild(dobInput);
+ const submit=document.createElement("button");submit.type="button";submit.textContent="Save & Upload";form.appendChild(submit);
+ const msg=document.createElement("p");form.appendChild(msg);
+ submit.onclick=async()=>{
+ const test=testInput.value.trim(),date=dateInput.value,pdf=pdfInput.files[0],dob=dobInput.value;
+ if(!test||!date||!pdf||!dob){msg.textContent="Test, date, PDF aur patient DOB enter karein.";return;}
+ submit.disabled=true;msg.textContent="Uploading...";
+ try{
+ const {data:newId,error:createError}=await supabase.rpc("create_report_for_existing_patient",{p_mr_number:report.patient_code,p_date_of_birth:dob,p_test_name:test,p_report_date:date,p_report_no:"LAB-"+Date.now()});
+ if(createError)throw createError;
+ await uploadPDF(newId,pdf);alert("Report successfully uploaded.");await loadReports();
+ }catch(e){msg.textContent="Error: "+e.message;submit.disabled=false;}
+ };
+ div.appendChild(form);addMoreBtn.textContent="Close Add Report Form";div.appendChild(addMoreBtn);
 };
-div.appendChild(form);
-addMoreBtn.textContent="Close Add Report Form";
-};
-
+div.appendChild(addMoreBtn);
 if(report.status!=="completed"){
-const fileInput=document.createElement("input");
-fileInput.type="file";
-fileInput.accept="application/pdf";
-div.appendChild(fileInput);
-
-const uploadBtn=document.createElement("button");
-uploadBtn.textContent="Upload PDF & Complete";
-
-uploadBtn.onclick=async()=>{
-const file=fileInput.files[0];
-if(!file){
-alert("Please select a PDF.");
-return;
-}
-
-uploadBtn.disabled=true;
-
-try{
-await uploadPDF(report.id,file);
-alert("PDF uploaded successfully!");
-await loadReports();
-}catch(e){
-alert("Upload failed: "+e.message);
-uploadBtn.disabled=false;
-}
-};
-
+const fileInput=document.createElement("input");fileInput.type="file";fileInput.accept="application/pdf";div.appendChild(fileInput);
+const uploadBtn=document.createElement("button");uploadBtn.textContent="Upload PDF & Complete";
+uploadBtn.onclick=async()=>{const file=fileInput.files[0];if(!file){alert("Please select a PDF.");return;}uploadBtn.disabled=true;try{await uploadPDF(report.id,file);alert("PDF uploaded successfully!");await loadReports();}catch(e){alert("Upload failed: "+e.message);uploadBtn.disabled=false;}};
 div.appendChild(uploadBtn);
 }
-
+(index<2?recentWrap:olderWrap).appendChild(div);
 }
-reportsBox.appendChild(div);
+group.appendChild(recentWrap);
+if(sorted.length>2){const toggle=document.createElement("button");toggle.type="button";toggle.textContent="Show "+(sorted.length-2)+" older reports";toggle.style.cssText="width:100%;margin:0 0 10px;background:#eef4f0;color:#176b57";toggle.onclick=()=>{olderWrap.hidden=!olderWrap.hidden;toggle.textContent=olderWrap.hidden?"Show "+(sorted.length-2)+" older reports":"Hide older reports";};group.append(toggle,olderWrap);}
+reportsBox.appendChild(group);
 }
 }
-
 document.getElementById("reportSearch").addEventListener("input",loadReports);
 document.getElementById("statusFilter").addEventListener("change",loadReports);
 document.getElementById("refreshReports").onclick=loadReports;
