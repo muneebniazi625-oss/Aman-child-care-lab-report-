@@ -219,7 +219,11 @@ async function searchPatientByMR() {
       } finally { uploadMany.disabled = false; }
     };
     resultBox.appendChild(uploadPanel);
-    data.forEach(async report => {
+    const recentSearchResults = document.createElement("div");
+    const olderSearchResults = document.createElement("div"); olderSearchResults.hidden = true;
+    resultBox.appendChild(recentSearchResults);
+    resultBox.appendChild(olderSearchResults);
+    data.forEach(async (report, index) => {
       const item = document.createElement("div");
       item.className = "report";
       const title = document.createElement("strong");
@@ -239,8 +243,14 @@ async function searchPatientByMR() {
           item.appendChild(link);
         }
       }
-      resultBox.appendChild(item);
+      (index < 2 ? recentSearchResults : olderSearchResults).appendChild(item);
     });
+    if (data.length > 2) {
+      const olderToggle = document.createElement("button"); olderToggle.type = "button"; olderToggle.style.width = "100%";
+      olderToggle.textContent = "Show " + (data.length - 2) + " older reports";
+      olderToggle.onclick = () => { olderSearchResults.hidden = !olderSearchResults.hidden; olderToggle.textContent = olderSearchResults.hidden ? "Show " + (data.length - 2) + " older reports" : "Hide older reports"; };
+      resultBox.insertBefore(olderToggle, olderSearchResults);
+    }
   } catch (error) {
     resultBox.textContent = "Search error: " + error.message;
   } finally {
